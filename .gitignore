@@ -1,0 +1,10 @@
+_build/
+dist/
+*.zip
+*.bin
+REPRISE.md
+*.uf2
+.pio/
+app/android/local.properties
+app/android/cle.*
+app/android/.gradle/

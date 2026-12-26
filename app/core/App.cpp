@@ -1,0 +1,290 @@
+// MeshLink V1.00 - (c) 2026 F5PBG - GPL v3
+#include "App.h"
+#include "Draw.h"
+#include "Web.h"
+#include <atomic>
+#include <chrono>
+#include <math.h>
+#include <mutex>
+#include <string.h>
+#include <time.h>
+#ifdef _WIN32
+#include <windows.h>
+static FILE *file(const std::string &p, const wchar_t *m) { wchar_t w[600]; MultiByteToWideChar(CP_UTF8, 0, p.c_str(), -1, w, 600); return _wfopen(w, m); }
+#define OPEN(p, m) file(p, L##m)
+#else
+#define OPEN(p, m) fopen((p).c_str(), m)
+#endif
+Pointer pointer;
+Mesh mesh;
+RadioFace *face;
+float dim = 1;
+static Platform *os;
+static bool demo;
+static uint8_t web = 1; // acces a Internet permis
+static std::vector<Mesh::Text> past;
+static bool pastDirty, arrived;
+static uint32_t pastTick;
+
+static uint32_t ticks(void) { static const auto t0 = std::chrono::steady_clock::now(); return (uint32_t)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count() + 1; }
+void appLog(const char *s)
+{
+    static std::mutex m;
+    std::lock_guard<std::mutex> l(m);
+    static long size = -1;
+    const std::string p = os->dir + "journal.txt";
+    FILE *f = OPEN(p, "ab");
+    if (!f) return;
+    fseek(f, 0, SEEK_END);
+    size = ftell(f);
+    if (size > 500000) { fclose(f); f = OPEN(p, "wb"); if (!f) return; }
+    const time_t t = time(nullptr);
+    char d[32];
+    strftime(d, sizeof(d), "%Y-%m-%d %H:%M:%S", localtime(&t));
+    fprintf(f, "%s  %s\r\n", d, s);
+    fclose(f);
+}
+bool appLoad(const char *n, std::string &s)
+{
+    FILE *f = OPEN(os->dir + n, "rb");
+    if (!f) return false;
+    char b[4096];
+    s.clear();
+    for (size_t k; (k = fread(b, 1, sizeof(b), f)) > 0;) s.append(b, k);
+    fclose(f);
+    return true;
+}
+void appSave(const char *n, const std::string &s) // a cote puis renomme : une coupure ne laisse jamais un fichier a moitie ecrit
+{
+    if (demo) return;
+    const std::string p = os->dir + n, q = p + ".nouveau";
+    FILE *f = OPEN(q, "wb");
+    if (!f) return;
+    const bool ok = fwrite(s.data(), 1, s.size(), f) == s.size();
+    if (fclose(f) || !ok) return;
+#ifdef _WIN32
+    wchar_t a[600], b[600];
+    MultiByteToWideChar(CP_UTF8, 0, q.c_str(), -1, a, 600);
+    MultiByteToWideChar(CP_UTF8, 0, p.c_str(), -1, b, 600);
+    MoveFileExW(a, b, MOVEFILE_REPLACE_EXISTING);
+#else
+    rename(q.c_str(), p.c_str());
+#endif
+}
+
+// ---------------------------------------------------------------- sons : une note a la fois, fondue pour ne pas claquer
+static std::atomic<uint32_t> toneHz{0}, toneLeft{0};
+static std::atomic<float> toneAmp{0};
+static uint32_t toneEnd;
+static bool soundOn;
+void toneFill(int16_t *o, int n)
+{
+    static float phase = 0, level = 0, hz = 880;
+    for (int i = 0; i < n; i++) {
+        const uint32_t left = toneLeft;
+        if (left) { toneLeft = left - 1; hz = (float)toneHz; }
+        const float want = left ? (float)toneAmp : 0;
+        level += (want - level) * .006f;
+        phase += hz * 6.2831853f / 44100;
+        if (phase > 6.2831853f) phase -= 6.2831853f;
+        o[i] = (int16_t)(level * 32000 * (sinf(phase) + .18f * sinf(2 * phase)));
+    }
+}
+
+struct AppHost : RadioFace::Host {
+    uint32_t now(void) override { return demo ? 1798194120 + ticks() / 1000 : (uint32_t)time(nullptr); }
+    bool send(bool d, uint32_t n, uint8_t c, char *s) override
+    {
+        if (demo) return true;
+        const bool ok = mesh.sendText(d, n, c, s);
+        if (!ok) appLog("envoi impossible : appareil non relie");
+        return ok;
+    }
+    void brightness(uint8_t v) override
+    {
+        const float x = v >= 153 ? 1 : v ? .2f + .8f * sqrtf(v / 153.f) : 0;
+        if (x != dim) { dim = x; canvas.dirty = true; }
+    }
+    uint8_t dayBrightness(void) override { return 153; }
+    void classic(bool) override {}
+    uint32_t classicIdle(void) override { return 0xFFFFFFFF; }
+    int wifiState(void) override { return web ? 2 : 0; }
+    void wifiToggle(void) override { web = !web; appSave("internet", std::string(1, (char)web)); }
+    int wifi(char *s, size_t n) override
+    {
+        const bool ok = demo || mesh.state == Mesh::Connected;
+        snprintf(s, n, "%s", mesh.state == Mesh::Paused ? "En pause" : mesh.state == Mesh::Away ? "Sans Wi-Fi" : mesh.relayed ? "Par le PC" : mesh.serial ? "Écran USB" : "Ethernet");
+        return ok ? 4 : 0;
+    }
+    void setPlace(int32_t la, int32_t lo) override
+    {
+        if (mesh.state != Mesh::Connected) return;
+        mesh.setPlace(la, lo, now());
+        face->setPosition(mesh.me, la, lo);
+        appLog("position fixe envoyee a l'appareil");
+    }
+    void fetch(bool s, uint8_t d) override { if (!demo) webFetch((s ? 1 : 0) | (d ? 2 : 0), d); }
+    void fetchFlare(void) override { if (!demo) webFetch(8, 0); }
+    void fetchWeather(int s, double la, double lo, uint32_t t) override { if (!demo) webWeather(s, la, lo, t); }
+    bool load(const char *n, void *p, size_t k) override
+    {
+        std::string s;
+        if (demo || !strcmp(n, "off") || !appLoad(n, s) || s.size() != k) return false;
+        memcpy(p, s.data(), k);
+        return true;
+    }
+    void save(const char *n, const void *p, size_t k) override { appSave(n, std::string((const char *)p, k)); }
+    void beep(uint32_t ms, uint16_t hz, uint8_t duty) override
+    {
+        if (!ms) { toneLeft = 0; return; }
+        toneHz = hz * 2 / 5; // le buzzer de l'ecran est aigu ; un haut-parleur rend mieux une note plus grave
+        toneAmp = .05f + .3f * duty / 127;
+        toneLeft = ms * 441 / 10;
+        toneEnd = ticks() + ms + 2500;
+        if (!soundOn) { soundOn = true; os->sound(true); }
+    }
+    void gpsSearch(void) override {}
+    void askPosition(uint32_t) override {}
+    int button(void) override { return 0; }
+    void note(const char *s) override { if (strncmp(s, "vue ", 4)) appLog(s); }
+    bool app(void) override { return true; }
+    bool option(int i, Option &o) override { return os->option(i, o); }
+    void setOption(int i, int v) override { os->setOption(i, v); }
+    void linkState(char *s, size_t n) override
+    {
+        static const char *T[7] = {"Recherche de l'appareil…", "Lecture de l'appareil…", "", "Appareil laissé au réglage en cours", "Appareil introuvable, nouvel essai automatique", "Appareil pris par un autre programme ou téléphone", "Pas de Wi-Fi : appareil hors de portée"};
+        if (mesh.state == Mesh::Connected && !demo) snprintf(s, n, "Relié, Meshtastic %s ; reçus : %d radio, %d Internet", mesh.version.substr(0, mesh.version.rfind('.')).c_str(), mesh.radio, mesh.internet);
+        else snprintf(s, n, "%s", demo ? "Démonstration" : T[mesh.state % 7]);
+    }
+};
+static AppHost host;
+
+// ---------------------------------------------------------------- messages gardes entre deux ouvertures
+static void put32(std::string &s, uint32_t v) { s.append((const char *)&v, 4); }
+static void savePast(void)
+{
+    std::string s = "MLP1";
+    for (auto &t : past) { put32(s, t.from); put32(s, t.to); put32(s, t.time); s += (char)t.ch; s += (char)t.mine; put32(s, (uint32_t)t.text.size()); s += t.text; }
+    appSave("messages", s);
+}
+static void loadPast(void)
+{
+    std::string s;
+    if (!appLoad("messages", s) || s.compare(0, 4, "MLP1")) return;
+    size_t p = 4;
+    auto g = [&]() { uint32_t v = 0; if (s.size() - p >= 4) memcpy(&v, &s[p], 4); p += 4; return v; };
+    while (p + 18 <= s.size()) {
+        Mesh::Text t;
+        t.from = g(); t.to = g(); t.time = g(); t.ch = s[p++]; t.mine = s[p++];
+        const uint32_t n = g();
+        if (n > 500 || n > s.size() - p) break;
+        t.text = s.substr(p, n);
+        p += n;
+        past.push_back(t);
+    }
+}
+static void showDemo(RadioFace *f)
+{
+    const uint32_t t = host.now();
+    f->setOwn(1);
+    f->setNode(1, "ABCG", "F0ABC", t); f->setPosition(1, 488566000, 23522000);
+    f->setChannel(0, "Fr_Balise", true); f->setChannel(1, "Fr_EMCOM", true); f->setChannel(2, "Fr_BlaBla", true);
+    f->setNode(2, "RNS1", "Relais Rennes", t - 300, 1); f->setPosition(2, 481173000, -16778000);
+    f->setNode(3, "BOT", "Robot Gaulix", t - 60, 2); f->setPosition(3, 457640000, 48357000);
+    f->setNode(4, "NTS4", "Station Nantes Loire 44", t - 9000, 2); f->setPosition(4, 472184000, -15536000);
+    f->message(2, 0xFFFFFFFF, 2, t - 7200, "Bonjour à tous depuis Rennes, joyeux Noël !", true);
+    f->message(1, 0xFFFFFFFF, 2, t - 3600, "Bonjour, essai depuis Paris", true); f->sentStatus(true);
+    f->message(4, 1, 0, t - 1800, "Bien reçu par Internet, QSL ?", true);
+    f->solar = {148, 96, 8, 2, true, {{2, 3, 2, 1}, {3, 3, 2, 1}}}; f->storm = {0, 0, 0, true}; f->flare = {"B6,2", 0}; f->solarTick = f->flareTick = lv_tick_get() | 1;
+    f->packet(2, -101, 6.5f, false);
+    f->weather({0, 12, 1, true});
+}
+void appFiles(Platform *p, bool d)
+{
+    os = p;
+    demo = d;
+}
+void appInit(void)
+{
+    lv_init();
+    lv_tick_set_cb(ticks);
+    drawInit();
+    lv_indev_t *in = lv_indev_create();
+    lv_indev_set_type(in, LV_INDEV_TYPE_POINTER);
+    lv_indev_set_read_cb(in, [](lv_indev_t *, lv_indev_data_t *q) { if (pointer.down && pointer.seen && pointer.late) pointer.down = false; pointer.seen = pointer.down; q->point.x = pointer.x; q->point.y = pointer.y; q->state = pointer.down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED; });
+    std::string s;
+    if (!demo && appLoad("internet", s) && s.size() == 1) web = s[0] != 0;
+    face = RadioFace::create(&host);
+    if (demo) showDemo(face);
+    else {
+        if (appLoad("moi", s) && s.size() == 4) { uint32_t v; memcpy(&v, s.data(), 4); mesh.me = v; face->setOwn(v); }
+        loadPast();
+        for (auto &t : past) face->message(t.mine ? mesh.me : t.from, t.to, t.ch, t.time, t.text.c_str(), true);
+        for (size_t i = 0; i < past.size(); i++) face->sentStatus(true); // sans effet au-dela des messages envoyes
+        mesh.log = appLog;
+        mesh.found = [](const std::string &a) { appSave("adresse", a); };
+        mesh.onText = [](const Mesh::Text &t) {
+            past.push_back(t);
+            if (past.size() > 30) past.erase(past.begin());
+            pastDirty = true;
+            pastTick = ticks();
+            arrived |= !t.mine;
+        };
+        if (appLoad("adresse", s) && s.size() < 20) mesh.address = s;
+        webStart(os);
+        mesh.start();
+    }
+    face->show(RadioFace::Home);
+}
+void appLoop(void)
+{
+    static uint32_t own = 0;
+    if (!demo) {
+        mesh.poll(face);
+        webPoll(face);
+        if (mesh.me && mesh.me != own) { own = mesh.me; appSave("moi", std::string((const char *)&own, 4)); }
+        if (pastDirty && ticks() - pastTick > 1000) { pastDirty = false; savePast(); }
+    }
+    face->loop();
+    if (arrived) { // la facade l'affiche ou le signale, mais la fenetre n'est pas devant
+        arrived = false;
+        if (face->alerted() && !os->foreground()) {
+            char n[64];
+            face->who(past.back().from, n, sizeof(n));
+            os->notify(n, past.back().text);
+        }
+    }
+    lv_timer_handler();
+    if (soundOn && (int32_t)(ticks() - toneEnd) > 0) { soundOn = false; os->sound(false); }
+}
+void appPress(bool down)
+{
+    if (down) { if (!pointer.down) pointer.seen = false; pointer.down = true; pointer.late = false; }
+    else if (pointer.down && !pointer.seen) pointer.late = true; // relache avant d'avoir ete lu : le sera juste apres
+    else pointer.down = false;
+}
+void appWheel(int d)
+{
+    lv_point_t p = {pointer.x, pointer.y};
+    lv_obj_t *o = lv_indev_search_obj(lv_screen_active(), &p);
+    for (; o; o = lv_obj_get_parent(o)) {
+        if (!lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE)) continue;
+        if (lv_obj_get_scroll_dir(o) == LV_DIR_HOR) { lv_obj_scroll_by_bounded(o, d, 0, LV_ANIM_ON); break; }
+        if (lv_obj_get_scroll_top(o) > 0 || lv_obj_get_scroll_bottom(o) > 0) { lv_obj_scroll_by_bounded(o, 0, d, LV_ANIM_ON); break; }
+    }
+    lv_display_trigger_activity(nullptr);
+}
+void appClose(void)
+{
+    if (demo) return;
+    if (pastDirty) savePast();
+    mesh.stop();
+}
+std::string appReport(void)
+{
+    static const char *T[7] = {"recherche", "lecture", "relie", "en pause", "introuvable", "pris", "sans Wi-Fi"};
+    char s[300];
+    snprintf(s, sizeof(s), "liaison : %s (%s)\nversion : %s\npaquets recus : %d par radio, %d par Internet\nmessages gardes : %d\nindices %d, tempetes %d, eruption %d, DX %d\n", T[mesh.state % 7], mesh.serial ? "USB" : mesh.relayed ? "par le PC" : "Ethernet", mesh.version.c_str(), mesh.radio,
+             mesh.internet, (int)past.size(), (int)face->solar.ok, (int)face->storm.ok, face->flareTick ? 1 : 0, face->dxCount);
+    return s;
+}

@@ -1,0 +1,39 @@
+plugins { id 'com.android.application' }
+// Cle de signature : app/android/cle.properties et cle.jks, jamais publies (crees par app/build-android.py)
+def cle = new Properties()
+if (rootProject.file('cle.properties').exists()) rootProject.file('cle.properties').withInputStream { cle.load(it) }
+layout.buildDirectory = file('../../../_build/android/app')
+android {
+    namespace 'fr.f5pbg.meshlink'
+    compileSdk 34
+    ndkVersion '26.1.10909125'
+    defaultConfig {
+        applicationId 'fr.f5pbg.meshlink'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '1.00'
+        // Essai des mises a jour avec un faux serveur sur ce PC (adb reverse) : MESHLINK_DEPOT=http://127.0.0.1:port/fichier
+        def depot = System.getenv('MESHLINK_DEPOT') ?: ''
+        buildConfigField 'String', 'DEPOT', '"' + depot + '"'
+        manifestPlaceholders = [essai: depot ? 'true' : 'false']
+        if (depot) versionName '0.99'
+        ndk { abiFilters(*(System.getenv('MESHLINK_ABI') ?: 'arm64-v8a,armeabi-v7a,x86_64').split(',')) } // MESHLINK_ABI=x86 : telephone virtuel
+        externalNativeBuild { cmake { arguments '-DANDROID_STL=c++_static', "-DLVGL_DIR=${System.getenv('LVGL_DIR')}" } }
+    }
+    buildFeatures { buildConfig true }
+    signingConfigs {
+        release {
+            if (cle.motdepasse) {
+                storeFile rootProject.file('cle.jks')
+                storePassword cle.motdepasse
+                keyAlias 'meshlink'
+                keyPassword cle.motdepasse
+            }
+        }
+    }
+    buildTypes { release { if (cle.motdepasse) signingConfig signingConfigs.release; minifyEnabled false } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    externalNativeBuild { cmake { path 'src/main/cpp/CMakeLists.txt'; version '3.22.1'; buildStagingDirectory file('../../../_build/android/cxx') } }
+    lint { abortOnError false; checkReleaseBuilds false }
+}

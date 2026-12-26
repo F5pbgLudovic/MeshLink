@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="back">#080c10</color>
+    <color name="icon">#101418</color>
+    <style name="Face" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/back</item>
+        <item name="android:statusBarColor">@color/back</item>
+        <item name="android:navigationBarColor">@color/back</item>
+    </style>
+    <style name="Form" parent="Face">
+        <item name="android:colorAccent">#ffb03a</item>
+        <item name="android:textColorHighlight">#66ffb03a</item>
+    </style>
+</resources>
