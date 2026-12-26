@@ -1,4 +1,4 @@
-// MeshLink V1.00 - (c) 2026 F5PBG - GPL v3
+// MeshLink - (c) 2026 F5PBG - GPL v3
 // Raccorde la facade a l'interface Meshtastic. Inclus a la fin de TFTView_320x240.cpp.
 #include "FaceNet.h"
 #include <Preferences.h>

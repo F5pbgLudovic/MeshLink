@@ -1,4 +1,4 @@
-// MeshLink Android V1.00 - (c) 2026 F5PBG - GPL v3
+// MeshLink Android - (c) 2026 F5PBG - GPL v3
 // Reglages du boitier Ethernet : formulaire du telephone, travail fait par app/core/Setup.cpp.
 package fr.f5pbg.meshlink;
 
@@ -11,6 +11,7 @@ import android.content.res.ColorStateList;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.InputType;
+import android.text.method.PasswordTransformationMethod;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
@@ -26,8 +27,10 @@ public class Gateway extends Activity {
     private static final int BODY = 0xff080c10, CARD = 0xff181d22, KEY = 0xff262d34, RULE = 0xff2c353d, TEXT = 0xfff0f3f5, SOFT = 0xff97a4ad, AMBER = 0xffffb03a, GOOD = 0xff7be08a, BAD = 0xffff6a4d, DARK = 0xff18140e;
     private static final String[] SOURCES = {"Fixe", "GPS", "Ethernet"};
     private static boolean busy; // le travail continue si la page est recreee
+    private static boolean open;
+    static boolean used() { return open || busy; } // pas de mise a jour avant la fermeture de la page : on peut en sortir pour obtenir un compte, puis y revenir
     private EditText call, name, user, pass, place;
-    private TextView state, account, save, get, placeHelp;
+    private TextView state, account, save, get, placeHelp, eye;
     private TextView[] net, source;
     private LinearLayout form, login;
     private ProgressBar bar;
@@ -64,7 +67,8 @@ public class Gateway extends Activity {
     private EditText field(LinearLayout p, String label, int type) {
         text(p, label, 14, SOFT, 12);
         EditText e = new EditText(this);
-        e.setInputType(type); e.setTextSize(17); e.setTextColor(TEXT); e.setHintTextColor(0xff5f6a72); e.setSingleLine(true);
+        e.setSingleLine(true); e.setInputType(type); // dans cet ordre : l'inverse montre les mots de passe
+        e.setTextSize(17); e.setTextColor(TEXT); e.setHintTextColor(0xff5f6a72);
         e.setBackground(shape(BODY, RULE, 10));
         e.setPadding(dp(12), dp(11), dp(12), dp(11));
         e.setContentDescription(label);
@@ -93,6 +97,7 @@ public class Gateway extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         Core.start(this);
+        open = true;
         ScrollView s = new ScrollView(this);
         s.setBackgroundColor(BODY);
         s.setFillViewport(true);
@@ -126,7 +131,10 @@ public class Gateway extends Activity {
         c.addView(login, at(-1, 0));
         user = field(login, "Identifiant Gaulix", plain | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
         pass = field(login, "Mot de passe Gaulix", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        account = text(login, "", 14, SOFT, 8);
+        eye = text(login, "Voir le mot de passe", 15, AMBER, 4);
+        eye.setPadding(0, dp(8), 0, dp(4));
+        eye.setOnClickListener(v -> hide(pass.getTransformationMethod() == null));
+        account = text(login, "", 14, SOFT, 4);
         get = text(login, "Obtenir un compte", 15, AMBER, 8);
         get.setPadding(0, dp(8), 0, dp(4));
         get.setOnClickListener(v -> { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://gaulix.fr/docs-parametrage/"))); } catch (Exception e) { say("Page à ouvrir : gaulix.fr", BAD); } });
@@ -142,6 +150,8 @@ public class Gateway extends Activity {
         refresh();
         if (busy) watch(); else read();
     }
+    @Override protected void onStop() { super.onStop(); if (busy) Stay.begin(this); } // le travail continue hors de l'ecran
+    @Override protected void onDestroy() { super.onDestroy(); open = false; }
     private void refresh() {
         for (int i = 0; i < net.length; i++) look(net[i], i == netOn);
         for (int i = 0; i < source.length; i++) look(source[i], i == sourceOn);
@@ -182,6 +192,11 @@ public class Gateway extends Activity {
             });
         }, "lecture").start();
     }
+    private void hide(boolean on) {
+        pass.setTransformationMethod(on ? PasswordTransformationMethod.getInstance() : null);
+        pass.setSelection(pass.length());
+        eye.setText(on ? "Voir le mot de passe" : "Cacher le mot de passe");
+    }
     private void write() {
         if (busy) return;
         if (!read) { read(); return; }
@@ -196,7 +211,7 @@ public class Gateway extends Activity {
             Core.main.post(() -> {
                 busy = false;
                 if (isDestroyed()) return;
-                if (e.isEmpty()) { user.setText(""); pass.setText(""); }
+                if (e.isEmpty()) { user.setText(""); pass.setText(""); hide(true); }
                 say(e.isEmpty() ? "Boîtier réglé et relu, tout est conforme." : e, e.isEmpty() ? GOOD : BAD);
                 refresh();
             });

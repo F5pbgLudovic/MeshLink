@@ -1,4 +1,4 @@
-// MeshLink V1.00 - (c) 2026 F5PBG - GPL v3
+// MeshLink - (c) 2026 F5PBG - GPL v3
 // Recherche de la passerelle sur le reseau local (port 4403 de Meshtastic), quand elle n'est pas branchee en USB.
 using System;
 using System.Collections.Generic;
@@ -25,7 +25,10 @@ namespace MeshLink
             {
                 var r = c.BeginConnect(address, Port, null, null);
                 if (!r.AsyncWaitHandle.WaitOne(ms)) throw new Exception("pas de réponse à l'adresse " + address);
-                c.EndConnect(r); return c;
+                c.EndConnect(r);
+                // La passerelle attend chaque accuse de reception avant la trame suivante ; Windows les retarde de 200 ms : 21 s au lieu de 2
+                try { c.Client.IOControl(unchecked((int)0x98000017), BitConverter.GetBytes(1), null); } catch (SocketException) { }
+                return c;
             }
             catch { c.Close(); throw; }
         }
@@ -65,14 +68,19 @@ namespace MeshLink
             lock (one)
             {
                 string r = null;
-                foreach (var a in Listening())
+                // MeshLink PC vient peut-etre de s'y relier : la passerelle refuse alors toute autre liaison, jusqu'a 21 s
+                for (int turn = 0; r == null && turn < (Turn.PcOpen ? 4 : 1); turn++)
                 {
-                    for (int i = 0; i < 2 && r == null; i++)
+                    if (turn > 0) Thread.Sleep(3500);
+                    foreach (var a in Listening())
                     {
-                        Thread.Sleep(500);
-                        try { using (var l = new Link(a)) { if (!l.Open(12, true)) continue; if (l.Hardware == Rak4631) r = a; break; } } catch (Exception e) { Log.Write("Réseau : " + e.Message); }
+                        for (int i = 0; i < 2 && r == null; i++)
+                        {
+                            Thread.Sleep(500);
+                            try { using (var l = new Link(a)) { if (!l.Open(12, true)) continue; if (l.Hardware == Rak4631) r = a; break; } } catch (Exception e) { Log.Write("Réseau : " + e.Message); }
+                        }
+                        if (r != null) break;
                     }
-                    if (r != null) break;
                 }
                 found = r; Log.Write(r == null ? "Aucune passerelle trouvée sur le réseau" : "Passerelle trouvée sur le réseau"); return r;
             }

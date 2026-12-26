@@ -1,4 +1,4 @@
-/* MeshLink V1.00 : polices Barlow (OFL) et Lucide (ISC), incluses telles quelles */
+/* MeshLink : polices Barlow (OFL) et Lucide (ISC), incluses telles quelles */
 #ifdef _WIN32
 #define SECT ".section .rdata,\"dr\"\n"
 #define BACK ".text\n"

@@ -1,4 +1,4 @@
-// MeshLink Android V1.00 - (c) 2026 F5PBG - GPL v3
+// MeshLink Android - (c) 2026 F5PBG - GPL v3
 package fr.f5pbg.meshlink;
 
 import android.Manifest;
@@ -47,7 +47,7 @@ public class Main extends Activity implements SurfaceHolder.Callback {
         Core.main.removeCallbacks(tick);
         Core.arm();
         Core.screen = null;
-        if ((Core.state() & 7) != 0) Stay.begin(this); // rester relie, sonnerie ou rappel en cours
+        if ((Core.state() & 71) != 0) Stay.begin(this); // rester relie, sonnerie ou rappel en cours, reglages en route vers l'appareil
         Core.run(false, Stay.on);
         Update.left();
     }
@@ -55,7 +55,7 @@ public class Main extends Activity implements SurfaceHolder.Callback {
     void apply() {
         int s = Core.state();
         boolean ring = (s & 1) != 0;
-        if ((s & 9) != 0) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if ((s & 73) != 0) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(ring); setTurnScreenOn(ring); }
         else if (ring) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);

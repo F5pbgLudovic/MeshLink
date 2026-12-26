@@ -1,7 +1,8 @@
-// MeshLink Android V1.00 - (c) 2026 F5PBG - GPL v3
+// MeshLink Android - (c) 2026 F5PBG - GPL v3
 // Surface, tache graphique et services d'Android. Tout le reste est dans app/core.
 #include "App.h"
 #include "Draw.h"
+#include "Params.h"
 #include "Setup.h"
 #include "lvgl.h"
 #include <algorithm>
@@ -14,7 +15,7 @@
 #include <unistd.h>
 static JavaVM *vm;
 static jclass core;
-static jmethodID mGet, mNotify, mSound, mChanged, mSend, mOpen, mSearch;
+static jmethodID mGet, mNotify, mSound, mChanged, mSend, mOpen, mSearch, mCopy, mPaste;
 static std::mutex gate; // le coeur et la surface : une tache a la fois
 static std::condition_variable wake;
 static ANativeWindow *window;
@@ -84,6 +85,21 @@ struct Android : Platform {
         clear(e);
     }
     bool foreground(void) override { return visible; }
+    const char *icon(void) override { return "\uE167"; }
+    void copy(const std::string &s, bool secret) override
+    {
+        JNIEnv *e = env();
+        jstring a = text(e, s);
+        e->CallStaticVoidMethod(core, mCopy, a, (jboolean)secret);
+        clear(e);
+        e->DeleteLocalRef(a);
+    }
+    void paste(void) override // le texte arrive ensuite par pasted : ne jamais attendre ici la tache principale
+    {
+        JNIEnv *e = env();
+        e->CallStaticVoidMethod(core, mPaste);
+        clear(e);
+    }
     bool option(int i, RadioFace::Host::Option &o) override
     {
         switch (i) {
@@ -158,6 +174,8 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *v, void *)
     mSend = e->GetStaticMethodID(core, "send", "()V");
     mOpen = e->GetStaticMethodID(core, "openGateway", "()V");
     mSearch = e->GetStaticMethodID(core, "searchUpdate", "()V");
+    mCopy = e->GetStaticMethodID(core, "copy", "(Ljava/lang/String;Z)V");
+    mPaste = e->GetStaticMethodID(core, "askPaste", "()V");
     return JNI_VERSION_1_6;
 }
 JAVA(void, init)(JNIEnv *e, jclass, jstring d)
@@ -216,6 +234,7 @@ JAVA(void, run)(JNIEnv *, jclass, jboolean v, jboolean s)
     service = s;
     const bool rest = !visible && !(service && prefs.stay); // hors de l'ecran : l'appareil est rendu aux autres
     if (mesh.paused != rest) { mesh.paused = rest; if (!rest) mesh.restart(); }
+    else if (v && mesh.state == Mesh::Taken) mesh.restart(); // l'utilisateur est la : reprendre l'appareil laisse a un autre
     if (!v) pointer.down = false;
     wake.notify_all();
 }
@@ -223,7 +242,7 @@ JAVA(jlong, next)(JNIEnv *, jclass) { std::lock_guard<std::mutex> l(gate); retur
 JAVA(jint, state)(JNIEnv *, jclass)
 {
     std::lock_guard<std::mutex> l(gate);
-    return ringing() | (face->snoozed() ? 2 : 0) | (prefs.stay ? 4 : 0) | (prefs.lit ? 8 : 0) | (mesh.state == Mesh::Connected ? 16 : 0) | (prefs.manual ? 32 : 0);
+    return ringing() | (face->snoozed() ? 2 : 0) | (prefs.stay ? 4 : 0) | (prefs.lit ? 8 : 0) | (mesh.state == Mesh::Connected ? 16 : 0) | (prefs.manual ? 32 : 0) | (mesh.hold || paramsState() == 2 ? 64 : 0) | (paramsState() == 1 ? 128 : 0);
 }
 JAVA(void, fill)(JNIEnv *e, jclass, jshortArray a)
 {
@@ -249,15 +268,12 @@ JAVA(void, note)(JNIEnv *e, jclass, jstring s)
     e->ReleaseStringUTFChars(s, c);
     if (face && face->current() == RadioFace::App) face->show(RadioFace::App);
 }
-// Reglages du boitier : bloquants, appeles hors de la tache principale. Ordre : nom, nom court, reseau, identifiant, mot de passe, source, position
-static std::string item(JNIEnv *e, jobjectArray a, int i)
+static std::string utf8(JNIEnv *e, jstring s) // UTF-8 ordinaire : celui de JNI code autrement les emojis
 {
-    jstring s = (jstring)e->GetObjectArrayElement(a, i);
     const jsize n = e->GetStringLength(s);
     std::u16string u(n, 0);
     e->GetStringRegion(s, 0, n, (jchar *)&u[0]);
-    e->DeleteLocalRef(s);
-    std::string o; // UTF-8 ordinaire : celui de JNI code autrement les emojis
+    std::string o;
     for (size_t k = 0; k < u.size(); k++) {
         uint32_t c = u[k];
         if (c >= 0xD800 && c < 0xDC00 && k + 1 < u.size()) c = 0x10000 + ((c & 1023) << 10) + (u[++k] & 1023);
@@ -266,6 +282,22 @@ static std::string item(JNIEnv *e, jobjectArray a, int i)
         else if (c < 0x10000) { o += (char)(0xE0 | c >> 12); o += (char)(0x80 | (c >> 6 & 63)); o += (char)(0x80 | (c & 63)); }
         else { o += (char)(0xF0 | c >> 18); o += (char)(0x80 | (c >> 12 & 63)); o += (char)(0x80 | (c >> 6 & 63)); o += (char)(0x80 | (c & 63)); }
     }
+    return o;
+}
+JAVA(void, pasted)(JNIEnv *e, jclass, jstring s)
+{
+    std::string t = utf8(e, s);
+    while (!t.empty() && (uint8_t)t.back() <= 32) t.pop_back(); // fin de ligne copiee avec le texte
+    for (auto &c : t) if ((uint8_t)c < 32) c = ' ';
+    std::lock_guard<std::mutex> l(gate);
+    if (face && (!t.empty() || face->current() == RadioFace::Device)) face->typed(t.c_str());
+}
+// Reglages du boitier : bloquants, appeles hors de la tache principale. Ordre : nom, nom court, reseau, identifiant, mot de passe, source, position
+static std::string item(JNIEnv *e, jobjectArray a, int i)
+{
+    jstring s = (jstring)e->GetObjectArrayElement(a, i);
+    const std::string o = utf8(e, s);
+    e->DeleteLocalRef(s);
     return o;
 }
 JAVA(jobjectArray, readGateway)(JNIEnv *e, jclass) // erreur d'abord, vide si tout va bien

@@ -1,6 +1,6 @@
 // Programme du second processeur (RP2040) du SenseCAP Indicator, repris de Seeed Studio, indicator_rp2040 v1.0.1, GPL-3.0 :
 // https://github.com/Seeed-Solution/SenseCAP_Indicator_RP2040
-// MeshLink V1.00 - (c) 2026 F5PBG - GPL v3 : ajoute les commandes de sonnerie, traitees par le second coeur pour ne pas attendre les capteurs.
+// MeshLink - (c) 2026 F5PBG - GPL v3 : ajoute les commandes de sonnerie, traitees par le second coeur pour ne pas attendre les capteurs.
 #include <Arduino.h>
 #include <SensirionI2CSgp40.h>
 #include <SensirionI2cScd4x.h>

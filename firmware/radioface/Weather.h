@@ -1,4 +1,4 @@
-// MeshLink V1.00 - (c) 2026 F5PBG - GPL v3
+// MeshLink - (c) 2026 F5PBG - GPL v3
 // Serveurs meteo publics, sans cle : adresse a lire et lecture de la reponse. Sans dependance, donc testable sur PC.
 #pragma once
 #include <math.h>

@@ -1,4 +1,4 @@
-// MeshLink V1.00 - (c) 2026 F5PBG - GPL v3
+// MeshLink - (c) 2026 F5PBG - GPL v3
 #include "Draw.h"
 #include "lvgl.h"
 #include "src/core/lv_refr_private.h"
@@ -12,7 +12,7 @@
 #include "stb_truetype.h"
 
 LV_FONT_DECLARE(rf_font_18) LV_FONT_DECLARE(rf_font_21) LV_FONT_DECLARE(rf_font_25) LV_FONT_DECLARE(rf_font_35)
-LV_FONT_DECLARE(rf_font_150) LV_FONT_DECLARE(rf_icons_28)
+LV_FONT_DECLARE(rf_font_150) LV_FONT_DECLARE(rf_icons_28) LV_FONT_DECLARE(ml_icons_28) LV_FONT_DECLARE(ml_icons_20)
 extern "C" const unsigned char font_medium[], font_semibold[], font_icons[]; // app/core/fonts, mis en C par la compilation
 
 Canvas canvas;
@@ -150,7 +150,7 @@ static Loop rounded(float x0, float y0, float x1, float y1, float r)
 
 // ---------------------------------------------------------------- caracteres : contours des vraies polices
 struct Face { stbtt_fontinfo f; const lv_font_t *lv; float px; std::unordered_map<uint32_t, uint32_t> code; std::unordered_map<uint32_t, Path> shape; float at; };
-static Face faces[6];
+static Face faces[8];
 static void faceInit(Face &f, const lv_font_t *lv, const unsigned char *ttf, float px)
 {
     f.lv = lv; f.px = px; f.at = 0;
@@ -307,6 +307,7 @@ void drawInit(void)
     }, LV_EVENT_INVALIDATE_AREA, nullptr);
     faceInit(faces[0], &rf_font_18, font_medium, 18); faceInit(faces[1], &rf_font_21, font_medium, 21); faceInit(faces[2], &rf_font_25, font_semibold, 25);
     faceInit(faces[3], &rf_font_35, font_medium, 35); faceInit(faces[4], &rf_font_150, font_medium, 150); faceInit(faces[5], &rf_icons_28, font_icons, 28);
+    faceInit(faces[6], &ml_icons_28, font_icons, 28); faceInit(faces[7], &ml_icons_20, font_icons, 20);
     drawResize(8);
 }
 void drawResize(int step, int tall)

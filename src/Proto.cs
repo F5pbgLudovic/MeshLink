@@ -1,4 +1,4 @@
-// MeshLink V1.00 - (c) 2026 F5PBG - GPL v3
+// MeshLink - (c) 2026 F5PBG - GPL v3
 // Lecture et ecriture generiques des messages protobuf : les champs inconnus sont conserves tels quels,
 // un reglage que MeshLink ne connait pas n'est donc jamais perdu.
 using System;

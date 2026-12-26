@@ -1,7 +1,8 @@
-// MeshLink PC V1.00 - (c) 2026 F5PBG - GPL v3
+// MeshLink PC - (c) 2026 F5PBG - GPL v3
 // Fenetre, icone de notification, son et acces HTTPS sous Windows. Tout le reste est dans app/core.
 #include "../core/App.h"
 #include "../core/Draw.h"
+#include "../core/Params.h"
 #include "../core/Setup.h"
 #include "Update.h"
 #include <winsock2.h>
@@ -16,7 +17,7 @@
 #define WM_TRAY (WM_APP + 1)
 #define WM_WAKE (WM_APP + 2)
 static HWND win;
-static bool full, demo, hidden;
+static bool full, demo, hidden, quiet;
 static WINDOWPLACEMENT place = {sizeof(place)};
 static struct Prefs { uint32_t magic; int32_t x, y; uint8_t step, front, notes, tray, usb, told, alone, manual; } prefs = {0x4D4C5057, INT32_MIN, 0, 12, 0, 1, 0, 0, 0, 0, 0}; // step x 60 = cote de la fenetre
 static const wchar_t *RUN = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
@@ -75,6 +76,7 @@ struct Windows : Platform {
     }
     void bubble(const std::wstring &t, const std::wstring &x)
     {
+        if (quiet) return;
         NOTIFYICONDATAW d = icon(NIF_INFO);
         lstrcpynW(d.szInfoTitle, t.c_str(), 64);
         lstrcpynW(d.szInfo, x.c_str(), 256);
@@ -84,6 +86,7 @@ struct Windows : Platform {
     void notify(const std::string &t, const std::string &x) override { if (prefs.notes) bubble(wide(t), wide(x)); }
     void sound(bool on) override
     {
+        if (quiet) return;
         if (on) {
             WAVEFORMATEX f = {WAVE_FORMAT_PCM, 1, 44100, 88200, 2, 16, 0};
             if (waveOutOpen(&wave, WAVE_MAPPER, &f, (DWORD_PTR)played, 0, CALLBACK_FUNCTION)) { wave = nullptr; return; }
@@ -98,6 +101,29 @@ struct Windows : Platform {
         }
     }
     bool foreground(void) override { return !hidden && GetForegroundWindow() == win && !IsIconic(win); }
+    const char *icon(void) override { return "\uE121"; }
+    void copy(const std::string &s, bool secret) override
+    {
+        const std::wstring w = wide(s);
+        if (!OpenClipboard(win)) return;
+        EmptyClipboard();
+        auto give = [](UINT f, const void *p, size_t n) { if (HGLOBAL g = GlobalAlloc(GMEM_MOVEABLE, n)) { memcpy(GlobalLock(g), p, n); GlobalUnlock(g); if (!SetClipboardData(f, g)) GlobalFree(g); } };
+        give(CF_UNICODETEXT, w.c_str(), (w.size() + 1) * 2);
+        const DWORD no = 0;
+        if (secret) for (auto n : {L"ExcludeClipboardContentFromMonitorProcessing", L"CanIncludeInClipboardHistory", L"CanUploadToCloudClipboard"}) give(RegisterClipboardFormatW(n), &no, sizeof(no));
+        CloseClipboard();
+    }
+    void paste(void) override
+    {
+        if (!OpenClipboard(win)) return;
+        std::wstring t;
+        if (HANDLE g = GetClipboardData(CF_UNICODETEXT)) if (auto *p = (const wchar_t *)GlobalLock(g)) { t = p; GlobalUnlock(g); }
+        CloseClipboard();
+        while (!t.empty() && t.back() <= 32) t.pop_back(); // fin de ligne copiee avec le texte
+        for (auto &c : t) if (c < 32) c = ' ';
+        if (t.size() > 250) t.resize(250); // plus long qu'aucun reglage : la saisie le dira
+        if (!t.empty() || face->current() == RadioFace::Device) face->typed(utf8(t).c_str());
+    }
     static bool atStart(void) { DWORD z = 0; return !RegGetValueW(HKEY_CURRENT_USER, RUN, L"MeshLinkPC", RRF_RT_REG_SZ, nullptr, nullptr, &z); }
     static void setSize(int step, bool f);
     static void setFront(bool on)
@@ -235,6 +261,15 @@ static void menu(void)
     if (c == 3) ShellExecuteW(nullptr, L"open", L"notepad.exe", (L"\"" + wide(os.dir) + L"journal.txt\"").c_str(), nullptr, SW_SHOW);
     if (c == 4) DestroyWindow(win);
 }
+static bool picture(const std::wstring &p) // BMP 32 bits du dessin, pour les controles
+{
+    BITMAPFILEHEADER f = {0x4D42, (DWORD)(54 + canvas.px.size() * 4), 0, 0, 54};
+    BITMAPINFOHEADER i = {40, canvas.size, -canvas.height, 1, 32};
+    FILE *o = _wfopen(p.c_str(), L"wb");
+    if (!o) return false;
+    fwrite(&f, 14, 1, o); fwrite(&i, 40, 1, o); fwrite(canvas.px.data(), 4, canvas.px.size(), o);
+    return !fclose(o);
+}
 static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     static UINT bar = RegisterWindowMessageW(L"TaskbarCreated");
@@ -260,6 +295,7 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l)
         return TRUE;
     }
     case WM_DPICHANGED: { const RECT r = outer(prefs.step * 60, prefs.step * 60); if (!full) SetWindowPos(h, nullptr, ((RECT *)l)->left, ((RECT *)l)->top, r.right, r.bottom, SWP_NOZORDER | SWP_NOACTIVATE); return 0; }
+    case WM_ACTIVATE: if (LOWORD(w) != WA_INACTIVE && mesh.state == Mesh::Taken) mesh.restart(); break; // l'utilisateur est la : reprendre l'appareil laisse a un autre
     case WM_LBUTTONDOWN: SetCapture(h); aim(l); appPress(true); return 0;
     case WM_MOUSEMOVE: aim(l); return 0;
     case WM_LBUTTONUP: aim(l); appPress(false); ReleaseCapture(); return 0;
@@ -268,16 +304,9 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l)
     case WM_MOUSEWHEEL: appWheel((short)HIWORD(w) / 2); return 0;
     case WM_KEYDOWN:
         if (w == VK_F11) { os.setOption(3, full ? (prefs.step == 8 ? 0 : prefs.step == 16 ? 2 : 1) : 3); return 0; }
+        if (w == VK_F12 && quiet) { picture(wide(os.dir) + L"vue.bmp"); return 0; } // essais (/local) : image de la page
         if (w == VK_ESCAPE) { if (full && face->current() == RadioFace::Home) Windows::setSize(prefs.step, false); else face->back(); return 0; }
-        if (w == 'V' && GetKeyState(VK_CONTROL) < 0 && OpenClipboard(h)) {
-            if (HANDLE g = GetClipboardData(CF_UNICODETEXT)) {
-                std::wstring t = (const wchar_t *)GlobalLock(g);
-                GlobalUnlock(g);
-                for (auto &c : t) if (c < 32) c = ' ';
-                if (!t.empty() && t.size() <= 200) face->typed(utf8(t).c_str());
-            }
-            CloseClipboard();
-        }
+        if (w == 'V' && GetKeyState(VK_CONTROL) < 0) os.paste();
         return 0;
     case WM_CHAR: {
         static wchar_t high;
@@ -319,15 +348,6 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l)
     if (m == bar && bar) { NOTIFYICONDATAW d = os.icon(NIF_ICON | NIF_TIP | NIF_MESSAGE); Shell_NotifyIconW(NIM_ADD, &d); }
     return DefWindowProcW(h, m, w, l);
 }
-static bool picture(const std::wstring &p) // BMP 32 bits du dessin, pour les controles
-{
-    BITMAPFILEHEADER f = {0x4D42, (DWORD)(54 + canvas.px.size() * 4), 0, 0, 54};
-    BITMAPINFOHEADER i = {40, canvas.size, -canvas.height, 1, 32};
-    FILE *o = _wfopen(p.c_str(), L"wb");
-    if (!o) return false;
-    fwrite(&f, 14, 1, o); fwrite(&i, 40, 1, o); fwrite(canvas.px.data(), 4, canvas.px.size(), o);
-    return !fclose(o);
-}
 static void put(const std::wstring &p, const std::string &s) { if (FILE *o = _wfopen(p.c_str(), L"wb")) { fwrite(s.data(), 1, s.size(), o); fclose(o); } }
 static int tests(const std::wstring &file)
 {
@@ -346,6 +366,7 @@ static int tests(const std::wstring &file)
     g.user = "x"; ok(!gatewayCheck(g).empty(), "compte incomplet refuse");
     g.user = ""; g.shortName = "ABCDE"; ok(!gatewayCheck(g).empty(), "nom court trop long refuse");
     updateTests(ok);
+    paramsTests(ok);
     put(file, r + (bad ? "DES ECHECS" : "TOUT EST BON"));
     return bad;
 }
@@ -368,14 +389,29 @@ static int rewrite(const std::wstring &file) // ne change rien, s'arrete si quel
     CloseHandle(turn);
     return !e.empty();
 }
-// /demo : station fictive ; /reduit : pres de l'heure ; /photo dossier [/haut 930] : image de chaque page ; /diag fichier [/duree secondes] [/prive station texte] : etat apres 45 s, avec un message prive d'essai ; /donnees dossier : autres reglages ; /partage : partage sur ce seul PC ; /test fichier : essais internes ; /regler fichier : reecrit a l'identique les reglages de la passerelle ; /depot adresse : faux serveur de mises a jour, sur ce PC
+static int device(const std::wstring &file, bool all)
+{
+    WSADATA w;
+    WSAStartup(MAKEWORD(2, 2), &w);
+    HANDLE turn = mesh.here ? nullptr : CreateMutexW(nullptr, FALSE, L"Local\\MeshLinkReglage");
+    if (turn) Sleep(1500);
+    if (mesh.here) mesh.address = "127.0.0.1";
+    std::string r;
+    mesh.log = [&](const char *s) { r += std::string("       ") + s + "\r\n"; };
+    const int bad = paramsTrial(r, all && mesh.here); // tout modifier : sur un faux appareil seulement
+    put(file, r + (bad ? "DES ECHECS" : "TOUT EST BON"));
+    if (turn) CloseHandle(turn);
+    return bad;
+}
+// /meshtastic fichier : lit tous les reglages de l'appareil et en reecrit un a l'identique ; avec /local et /tout, sur un faux appareil de ce PC, les modifie tous puis les remet
+// /demo : station fictive ; /reduit : pres de l'heure ; /photo dossier [/haut 930] : image de chaque page ; /diag fichier [/duree secondes] [/prive station texte] : etat apres 45 s, avec un message prive d'essai ; /donnees dossier : autres reglages ; /partage : partage sur ce seul PC ; /local : de meme, sur un autre port, sans chercher ailleurs que sur ce PC, sans son ni notification ; /test fichier : essais internes ; /regler fichier : reecrit a l'identique les reglages de la passerelle ; /depot adresse : faux serveur de mises a jour, sur ce PC ; /telephone : se relie comme le telephone ; /courtoisie secondes : place laissee a un autre programme
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int)
 {
     int n;
     wchar_t **a = CommandLineToArgvW(GetCommandLineW(), &n);
-    std::wstring photo, diag, text, data, trial, same;
+    std::wstring photo, diag, text, data, trial, same, settings;
     uint32_t who = 0;
-    bool small = false;
+    bool small = false, every = false;
     int step = 0, tall = 480;
     DWORD lasts = 45000;
     for (int i = 1; i < n; i++) {
@@ -392,12 +428,18 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int)
         else if (k == L"/test" && i + 1 < n) trial = a[++i];
         else if (k == L"/regler" && i + 1 < n) same = a[++i];
         else if (k == L"/depot" && i + 1 < n) { updateServer(a[++i]); mesh.hold = true; }
+        else if (k == L"/local") { mesh.here = quiet = true; mesh.door = 4414; }
+        else if (k == L"/telephone") mesh.seek = true;
+        else if (k == L"/courtoisie" && i + 1 < n) mesh.courtesy = _wtoi(a[++i]) * 1000;
         else if (k == L"/taille" && i + 1 < n) step = _wtoi(a[++i]);
+        else if (k == L"/tout") every = true;
+        else if (k == L"/meshtastic" && i + 1 < n) settings = a[++i];
     }
     if (!trial.empty()) return tests(trial);
     if (!same.empty()) return rewrite(same);
-    HANDLE only = CreateMutexW(nullptr, FALSE, demo ? L"Local\\MeshLinkPCDemo" : mesh.hold ? L"Local\\MeshLinkPCEssai" : L"Local\\MeshLinkPC");
-    if (GetLastError() == ERROR_ALREADY_EXISTS) { // deja ouvert : le montrer
+    if (!settings.empty()) return device(settings, every);
+    HANDLE only = data.empty() ? CreateMutexW(nullptr, FALSE, demo ? L"Local\\MeshLinkPCDemo" : L"Local\\MeshLinkPC") : nullptr; // essais avec /donnees : a cote du programme ouvert
+    if (only && GetLastError() == ERROR_ALREADY_EXISTS) { // deja ouvert : le montrer
         if (HWND o = FindWindowW(L"MeshLinkPC", nullptr)) { SetForegroundWindow(o); PostMessageW(o, WM_TRAY, 0, WM_LBUTTONUP); }
         return 0;
     }
@@ -415,7 +457,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int)
     if (step) prefs.step = (uint8_t)step;
     prefs.step = std::max<uint8_t>(6, std::min<uint8_t>(prefs.step, 60));
     mesh.serial = prefs.usb != 0;
-    mesh.share = !prefs.alone; // le boitier n'accepte qu'un programme : le telephone passe par ce PC
+    mesh.share = !prefs.alone && !mesh.seek; // le boitier n'accepte qu'un programme : le telephone passe par ce PC
 
     WNDCLASSEXW c = {sizeof(c), 0, proc, 0, 0, inst, LoadIconW(inst, MAKEINTRESOURCEW(1)), LoadCursorW(nullptr, MAKEINTRESOURCEW(32512)), nullptr, nullptr, L"MeshLinkPC", nullptr};
     RegisterClassExW(&c);
@@ -423,6 +465,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int)
     BOOL dark = TRUE;
     DwmSetWindowAttribute(win, 20, &dark, sizeof(dark));
     if (!demo) appLog("MeshLink PC " VERSION " ouvert");
+    if (HANDLE x = OpenMutexW(SYNCHRONIZE, FALSE, L"Local\\MeshLinkReglage")) { mesh.paused = true; CloseHandle(x); } // MeshLink regle l'appareil : ne pas le lui prendre en s'ouvrant
     appInit();
     if (!photo.empty()) { // sans fenetre visible
         drawResize(prefs.step, tall);
@@ -433,6 +476,13 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int)
             for (int i = 0; i < 30; i++) { appLoop(); if (q.v == RadioFace::Home) Sleep(50); }
             lv_refr_now(nullptr);
             picture(photo + L"\\" + q.n + L".bmp");
+        }
+        if (every) paramsDemo(true);
+        std::string name;
+        for (int i = 0; paramsPhoto(i, name); i++) {
+            for (int k = 0; k < 4; k++) appLoop();
+            lv_refr_now(nullptr);
+            picture(photo + L"\\meshtastic-" + wide(name) + L".bmp");
         }
         return 0;
     }
@@ -468,7 +518,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int)
             if (t != shown) { shown = t; if (face->current() == RadioFace::App) face->show(RadioFace::App); }
             const int v = face->current(), ready = updateReady(); // 1 : au bon moment, 2 : demandee
             const int64_t next = face->nextAlarm();
-            if (!anew && (ready == 2 || (ready == 1 && !os.foreground())) && v != RadioFace::Ring && v != RadioFace::Write && !face->snoozed() && (!next || next - time(nullptr) > 120)) { anew = true; DestroyWindow(win); continue; }
+            if (!anew && (ready == 2 || (ready == 1 && !os.foreground())) && !mesh.yield && !paramsState() && v != RadioFace::Ring && v != RadioFace::Write && !face->snoozed() && (!next || next - time(nullptr) > 120)) { anew = true; DestroyWindow(win); continue; }
         }
         appLoop();
         if (who && mesh.state == Mesh::Connected) {

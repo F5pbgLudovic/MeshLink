@@ -1,4 +1,4 @@
-// MeshLink V1.00 - (c) 2026 F5PBG - GPL v3
+// MeshLink - (c) 2026 F5PBG - GPL v3
 // Liaison avec un appareil Meshtastic : reseau local (port 4403) ou port serie (Windows).
 #pragma once
 #include <atomic>
@@ -21,6 +21,8 @@ class Mesh
     std::atomic<bool> hold{false};                  // reglage de l'appareil en cours (Setup.cpp) : la liaison lui est laissee
     std::atomic<uint32_t> yield{0};                 // PC : un telephone regle l'appareil jusqu'a cet instant
     std::atomic<bool> share{false};                 // PC : prete sa liaison au telephone (port 4404)
+    uint32_t courtesy = 120000;                     // place laissee a un autre programme, en ms (reduit pour les essais)
+    int door = 4404;                                // port de la liaison pretee ; un autre pour les essais, qui ne sortent alors pas de cet ordinateur
     bool here = false;                              // essais : partage limite a cet ordinateur
     bool seek = false;                              // telephone : prefere la liaison pretee par le PC
     std::string address;                            // derniere adresse trouvee, essayee d'abord

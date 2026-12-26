@@ -1,4 +1,4 @@
-// MeshLink V1.00 - (c) 2026 F5PBG - GPL v3
+// MeshLink - (c) 2026 F5PBG - GPL v3
 #include "Mesh.h"
 #include "RadioFace.h"
 #include "Wire.h"
@@ -6,7 +6,7 @@
 #include <math.h>
 #include <random>
 #include <time.h>
-static const int PORT = 4403, SHARED = 4404;
+static const int PORT = 4403;
 static const uint32_t RAK4631 = 9;
 static uint32_t ticks(void) { return (uint32_t)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 static uint32_t dice(void) { static std::mt19937 g(std::random_device{}()); static std::mutex m; std::lock_guard<std::mutex> l(m); return (uint32_t)(g() & 0x7fffffff) | 1; }
@@ -54,7 +54,7 @@ void Mesh::stop(void)
     if (lender.joinable()) lender.join();
     quit = false;
 }
-void Mesh::wait(int ms) { for (int i = 0; i < ms && !quit && !again; i += 100) std::this_thread::sleep_for(std::chrono::milliseconds(100)); }
+void Mesh::wait(int ms) { for (const uint32_t t0 = ticks(); ticks() - t0 < (uint32_t)ms && !quit && !again;) std::this_thread::sleep_for(std::chrono::milliseconds(100)); } // a l'horloge : une pause de 100 ms peut durer le double
 bool Mesh::rest(void)
 {
     const uint32_t y = yield;
@@ -63,41 +63,47 @@ bool Mesh::rest(void)
 }
 std::vector<std::string> Mesh::scan(int port, bool alone)
 {
-    std::vector<uint32_t> own = ownAddresses();
-    std::vector<std::pair<std::string, SOCKET>> t;
-    for (uint32_t a : own)
+    std::vector<uint32_t> l;
+    if (door != 4404) l = {0x7F000001};
+    else for (uint32_t a : ownAddresses())
         if (isPrivate(a))
-            for (uint32_t i = 1; i < 255; i++) {
-                const uint32_t x = (a & 0xffffff00) | i;
-                if (x == a) continue;
-                char s[20];
-                snprintf(s, sizeof(s), "%u.%u.%u.%u", x >> 24, x >> 16 & 255, x >> 8 & 255, x & 255);
-                SOCKET q = Wire::begin(s, port);
-                if (q != INVALID_SOCKET) t.push_back({s, q});
-            }
-    std::vector<std::string> ok;
-    const uint32_t t0 = ticks();
-    while (ticks() - t0 < 1500 && (alone || !quit)) std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    for (auto &q : t) {
-        fd_set w;
-        FD_ZERO(&w); FD_SET(q.second, &w);
-        timeval z = {0, 0};
-        int err = 1;
-        socklen_t n = sizeof(err);
-        if (select((int)q.second + 1, nullptr, &w, nullptr, &z) == 1 && !getsockopt(q.second, SOL_SOCKET, SO_ERROR, (char *)&err, &n) && !err) ok.push_back(q.first);
-        closesock(q.second);
+            for (uint32_t x = (a & 0xffffff00) + 1; (x & 255) < 255; x++) if (x != a) l.push_back(x);
+    std::vector<std::pair<std::string, SOCKET>> t;
+    for (uint32_t x : l) {
+        char s[20];
+        snprintf(s, sizeof(s), "%u.%u.%u.%u", x >> 24, x >> 16 & 255, x >> 8 & 255, x & 255);
+        SOCKET q = Wire::begin(s, port);
+        if (q != INVALID_SOCKET) t.push_back({s, q});
     }
+    std::vector<std::string> ok;
+    // Un seul PC prete sa liaison : le premier qui repond suffit. Les appareils Meshtastic peuvent etre plusieurs
+    for (const uint32_t t0 = ticks(); ticks() - t0 < (port == door ? 2500 : 1500) && (alone || !quit) && !(port == door && !ok.empty());) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        for (auto &q : t) {
+            if (q.second == INVALID_SOCKET) continue;
+            fd_set w;
+            FD_ZERO(&w); FD_SET(q.second, &w);
+            timeval z = {0, 0};
+            int err = 1;
+            socklen_t n = sizeof(err);
+            if (select((int)q.second + 1, nullptr, &w, nullptr, &z) != 1) continue;
+            if (!getsockopt(q.second, SOL_SOCKET, SO_ERROR, (char *)&err, &n) && !err) ok.push_back(q.first);
+            closesock(q.second);
+            q.second = INVALID_SOCKET;
+        }
+    }
+    for (auto &q : t) if (q.second != INVALID_SOCKET) closesock(q.second);
     if (port == PORT) {
-        char l[80];
-        snprintf(l, sizeof(l), "recherche : %d adresses essayees, %d appareil(s) Meshtastic", (int)t.size(), (int)ok.size());
-        log(l);
+        char s[80];
+        snprintf(s, sizeof(s), "recherche : %d adresses essayees, %d appareil(s) Meshtastic", (int)t.size(), (int)ok.size());
+        log(s);
     }
     return ok;
 }
 std::string Mesh::search(int port)
 {
     const std::vector<std::string> ok = scan(port);
-    if (port == SHARED) return ok.empty() ? "" : ok[0];
+    if (port == door) return ok.empty() ? "" : ok[0];
     for (auto &a : ok) { // la passerelle, pas l'ecran en Wi-Fi
         Io x;
         wait(500);
@@ -110,7 +116,8 @@ std::string Mesh::search(int port)
 void Mesh::run(void)
 {
     int misses = 0;
-    uint32_t lost = 0, stolen = 0;
+    int fights = 0; // liaisons prises par un autre, coup sur coup
+    uint32_t lost = 0;
     while (!quit) {
         again = false;
         if (rest()) { if (state != Paused) log("appareil laisse a un autre"); state = Paused; wait(300); continue; }
@@ -126,8 +133,8 @@ void Mesh::run(void)
 #endif
         {
             if (seek && ownAddresses().empty()) { state = Away; wait(3000); continue; }
-            const std::string pc = seek ? search(SHARED) : "";
-            relayed = !pc.empty() && x.tcp(pc, 3000, SHARED);
+            const std::string pc = seek ? search(door) : "";
+            relayed = !pc.empty() && x.tcp(pc, 3000, door);
             if (relayed) open = true;
             else if (seek && lost && ticks() - lost < 10000) { wait(1000); continue; } // le PC vient peut-etre de reprendre l'appareil : passer par lui
             else {
@@ -145,21 +152,19 @@ void Mesh::run(void)
             if (!rest() && !again && !quit) {
                 x.shut();
                 lost = relayed ? 0 : ticks() | 1;
-                if (seek) { log("liaison coupee"); wait(1000); continue; }
-                // Encore joignable : un autre programme l'a prise (un seul a la fois), ne pas la lui reprendre aussitot
-                Io y;
-                wait(3000);
-                const bool taken = !com && y.tcp(address, 3000, PORT);
-                y.shut();
-                (void)t0;
-                log(taken ? "liaison prise par un autre programme" : "liaison coupee");
-                // Partage actif : reprise une fois, le telephone passera par ce PC. Perdue encore : c'est un autre programme, lui laisser la place
-                const bool insist = taken && share && (!stolen || ticks() - stolen > 180000);
-                if (taken) { state = Taken; stolen = ticks() | 1; }
-                wait(insist ? 2000 : taken ? 120000 : 10000);
+                // L'appareil n'accepte qu'un programme : quand un autre arrive, il ferme lui-meme la liaison du precedent
+                const bool taken = x.closed && !relayed && !com;
+                if (taken) fights = ticks() - t0 > courtesy * 3 / 2 ? 1 : fights + 1;
+                // PC : reprise une fois, le telephone passera ensuite par lui. Telephone : deux fois. Perdue encore : l'autre ne peut pas
+                // passer par le PC, lui laisser la place, chaque fois plus longtemps, au lieu de se la disputer sans fin
+                const int more = fights - (seek ? 2 : share ? 1 : 0);
+                log(!taken ? "liaison coupee" : more > 0 ? "liaison prise par un autre programme, place laissee" : "liaison prise par un autre programme");
+                if (taken && more > 0) { state = Taken; wait(courtesy * std::min(more, 5)); }
+                else wait(seek ? 1000 : taken ? 15000 : 10000); // tant que l'autre lit sa liste, jusqu'a 21 s, l'appareil refuse toute liaison
             }
             continue;
         }
+        if (lost && ticks() - lost < 60000 && !com) { wait(3000); continue; } // il etait la a l'instant : occupe par un autre, ou il redemarre
         state = Nothing;
         if (++misses % 3 == 0 && !com) address.clear(); // son adresse a pu changer
         wait(misses < 3 ? 3000 : 30000);
@@ -362,7 +367,7 @@ void Mesh::lend(void)
 {
     struct Phone { SOCKET s; std::string in; uint32_t asked; }; // asked : presentation attendue
     std::vector<Phone> phones;
-    SOCKET door = INVALID_SOCKET;
+    SOCKET entry = INVALID_SOCKET;
     auto put = [](SOCKET s, const std::string &m) {
         const std::string f = std::string({(char)0x94, (char)0xC3, (char)(m.size() >> 8), (char)m.size()}) + m;
         size_t at = 0;
@@ -377,30 +382,30 @@ void Mesh::lend(void)
         if (!share || serial || state == Nothing || state == Taken) { // sinon garde les telephones, meme pendant une reprise de la liaison
             for (auto &p : phones) closesock(p.s);
             phones.clear();
-            if (door != INVALID_SOCKET) closesock(door);
-            door = INVALID_SOCKET;
+            if (entry != INVALID_SOCKET) closesock(entry);
+            entry = INVALID_SOCKET;
             std::this_thread::sleep_for(std::chrono::milliseconds(200));
             continue;
         }
-        if (door == INVALID_SOCKET) {
+        if (entry == INVALID_SOCKET) {
             sockaddr_in a = {};
             a.sin_family = AF_INET;
-            a.sin_port = htons(SHARED);
+            a.sin_port = htons((uint16_t)door);
             if (here) a.sin_addr.s_addr = htonl(0x7F000001);
-            door = socket(AF_INET, SOCK_STREAM, 0);
-            if (bind(door, (sockaddr *)&a, sizeof(a)) || listen(door, 4)) { closesock(door); door = INVALID_SOCKET; log("partage : port 4404 occupe"); for (int i = 0; i < 100 && !quit; i++) std::this_thread::sleep_for(std::chrono::milliseconds(100)); continue; }
+            entry = socket(AF_INET, SOCK_STREAM, 0);
+            if (bind(entry, (sockaddr *)&a, sizeof(a)) || listen(entry, 4)) { closesock(entry); entry = INVALID_SOCKET; log("partage : port 4404 occupe"); for (int i = 0; i < 100 && !quit; i++) std::this_thread::sleep_for(std::chrono::milliseconds(100)); continue; }
             log("partage avec le telephone : pret");
         }
         fd_set r;
-        FD_ZERO(&r); FD_SET(door, &r);
-        SOCKET top = door;
+        FD_ZERO(&r); FD_SET(entry, &r);
+        SOCKET top = entry;
         for (auto &p : phones) { FD_SET(p.s, &r); if (p.s > top) top = p.s; }
         timeval t = {0, 100000};
         const int n = select((int)top + 1, &r, nullptr, nullptr, &t);
-        if (n > 0 && FD_ISSET(door, &r)) {
+        if (n > 0 && FD_ISSET(entry, &r)) {
             sockaddr_in a = {};
             socklen_t z = sizeof(a);
-            const SOCKET s = accept(door, (sockaddr *)&a, &z);
+            const SOCKET s = accept(entry, (sockaddr *)&a, &z);
             const uint32_t ip = ntohl(a.sin_addr.s_addr);
             if (s != INVALID_SOCKET && (phones.size() >= 4 || (!isPrivate(ip) && ip >> 24 != 127))) closesock(s);
             else if (s != INVALID_SOCKET) {
@@ -436,8 +441,10 @@ void Mesh::lend(void)
                 else if (q.has(4)) ok = false;
                 else if (q.has(100)) { // propre a MeshLink : le telephone va regler l'appareil (secondes), 1 quand il a fini
                     const uint32_t v = (uint32_t)std::min<uint64_t>(q.u(100), 300);
-                    yield = v > 1 ? (ticks() + v * 1000) | 1 : 0;
-                    log(v > 1 ? "appareil laisse au telephone, qui le regle" : "le telephone a fini de regler l'appareil");
+                    const bool own = hold && v > 1; // ce PC le regle deja lui-meme : le telephone attendra
+                    ok = put(p.s, Out().u(101, own ? 2 : 1).s);
+                    if (!own) yield = v > 1 ? (ticks() + v * 1000) | 1 : 0;
+                    log(own ? "reglage demande par le telephone, refuse : ce PC regle l'appareil" : v > 1 ? "appareil laisse au telephone, qui le regle" : "le telephone a fini de regler l'appareil");
                 }
                 else if (q.has(1)) fromPhone(m);
             }
@@ -458,5 +465,5 @@ void Mesh::lend(void)
         }
     }
     for (auto &p : phones) closesock(p.s);
-    if (door != INVALID_SOCKET) closesock(door);
+    if (entry != INVALID_SOCKET) closesock(entry);
 }

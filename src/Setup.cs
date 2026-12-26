@@ -1,4 +1,4 @@
-// MeshLink V1.00 - (c) 2026 F5PBG - GPL v3
+// MeshLink - (c) 2026 F5PBG - GPL v3
 // Reglages des deux appareils : ecriture, relecture et comparaison.
 using System;
 using System.Collections.Generic;
@@ -140,7 +140,7 @@ namespace MeshLink
         public static PB TimeNow() { return new PB().SetFix(43, (uint)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalSeconds); }
 
         /// <summary>Ouvre l'appareil, en attendant qu'il ait fini de redemarrer.</summary>
-        public static Link Connect(Func<string> port, int seconds, bool settingsOnly = false)
+        public static Link Connect(Func<string> port, int seconds, bool settingsOnly = false, uint who = 0)
         {
             var end = DateTime.UtcNow.AddSeconds(seconds); string err = "appareil introuvable"; int miss = 0;
             do
@@ -149,11 +149,11 @@ namespace MeshLink
                 if (p != null)
                 {
                     Link l = null;
-                    try { l = new Link(p); if (l.Open(12, settingsOnly) && l.Me != 0) return l; err = "l'appareil ne répond pas en Meshtastic"; }
+                    try { l = new Link(p); if (l.Open(12, settingsOnly) && l.Me != 0 && (who == 0 || l.Me == who)) return l; err = l.Me != 0 && who != 0 ? "un autre appareil répond à sa place" : "l'appareil ne répond pas en Meshtastic"; }
                     catch (UnauthorizedAccessException) { err = "le port " + p + " est occupé par un autre programme"; }
                     catch (Exception e) { err = e.Message; }
                     if (l != null) l.Dispose();
-                    if (Lan.Is(p) && ++miss % 4 == 0) Lan.Search(); // son adresse a pu changer en redemarrant
+                    if (Lan.Is(p) && !p.StartsWith("127.") && ++miss % 4 == 0) Lan.Search(); // son adresse a pu changer en redemarrant ; 127 : appareil d'essai, sur cet ordinateur
                 }
                 Thread.Sleep(1000);
             } while (DateTime.UtcNow < end);
@@ -162,27 +162,36 @@ namespace MeshLink
         public static void Apply(Func<string> port, Settings s, bool gateway, Action<string, int> progress)
         {
             string who = gateway ? "Passerelle" : "Écran";
+            uint me = 0; // celui du premier tour, et aucun autre
             for (int turn = 1; ; turn++)
             {
+                bool denied = false;
                 progress(who + " : lecture", -1);
-                using (var l = Connect(port, 60, true))
+                using (var l = Connect(port, 60, true, me))
                 {
+                    me = l.Me;
                     Log.Write(who + " : Meshtastic " + l.Version + ", réglage en cours");
                     l.Admin(TimeNow(), false, 2);
                     l.Admin(new PB().Set(64, true), false, 3);
                     var w = Wanted(l, s, gateway); int i = 0;
-                    foreach (var x in w) { progress(who + " : " + x.Key, i++ * 100 / w.Count); l.Admin(x.Value, false, 3); }
+                    foreach (var x in w)
+                    {
+                        progress(who + " : " + x.Key, i++ * 100 / w.Count);
+                        if (x.Key == "Internet") denied |= !l.Order(x.Value, 20); // la passerelle essaie d'abord ce serveur et ce compte
+                        else l.Admin(x.Value, false, 3);
+                    }
                     if (!gateway || s.GatewayPlace == 0) l.Admin(new PB().Set(41, new PB().SetFix(1, unchecked((uint)(int)Math.Round(s.Lat * 1e7))).SetFix(2, unchecked((uint)(int)Math.Round(s.Lon * 1e7))).Set(5, 1UL)), false, 3);
                     l.Admin(new PB().Set(65, true), false, 5);
                 }
                 progress(who + " : redémarrage", -1);
                 Thread.Sleep(9000);
-                using (var l = Connect(port, 90, true))
+                using (var l = Connect(port, 90, true, me))
                 {
                     l.Admin(TimeNow(), false, 2);
                     var d = Differences(l, s, gateway);
                     if (d.Count == 0) { Log.Write(who + " : réglages enregistrés et relus, tout est conforme"); return; }
                     Log.Write(who + " : à refaire : " + string.Join(", ", d));
+                    if (denied && d.Count == 1) throw new Exception("La passerelle n'a pas pu se relier au serveur Internet " + (s.Gaulix ? "avec ce compte Gaulix. Vérifiez l'identifiant et le mot de passe" : "de Meshtastic") + ". Le reste est enregistré.");
                     if (turn == 3) throw new Exception(who + " : réglages non conservés (" + string.Join(", ", d) + ").");
                 }
             }

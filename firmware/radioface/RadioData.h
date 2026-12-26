@@ -1,4 +1,4 @@
-// MeshLink V1.00 - (c) 2026 F5PBG - GPL v3
+// MeshLink - (c) 2026 F5PBG - GPL v3
 // Lecture des donnees radio publiques, sans rien de propre a l'appareil : essayee aussi sur PC.
 #pragma once
 #include <stdlib.h>

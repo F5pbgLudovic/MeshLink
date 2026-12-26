@@ -1,4 +1,4 @@
-// MeshLink V1.00 - (c) 2026 F5PBG - GPL v3
+// MeshLink - (c) 2026 F5PBG - GPL v3
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -13,7 +13,7 @@ namespace MeshLink
 {
     public class MainForm : Form
     {
-        public const string Version = "1.00";
+        public const string Version = "1.01";
         const string GaulixPage = "https://gaulix.fr/docs-parametrage/";
         readonly bool demo; bool busy; Thread work;
         readonly Panel[] pages = new Panel[4]; readonly FlatKey[] nav = new FlatKey[4];

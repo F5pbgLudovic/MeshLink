@@ -1,10 +1,10 @@
-// MeshLink V1.00 - (c) 2026 F5PBG - GPL v3
+// MeshLink - (c) 2026 F5PBG - GPL v3
 // Coeur commun aux applications Windows et Android : relie la facade a Meshtastic, a Internet et aux fichiers.
 #pragma once
 #include "Mesh.h"
 #include "RadioFace.h"
 #include <string>
-#define VERSION "1.00"
+#define VERSION "1.01"
 
 // Ce que chaque systeme fournit
 struct Platform {
@@ -15,6 +15,9 @@ struct Platform {
     virtual bool option(int i, RadioFace::Host::Option &o) = 0;
     virtual void setOption(int i, int v) = 0;
     virtual bool foreground(void) = 0;                                       // fenetre visible et active
+    virtual void copy(const std::string &s, bool secret) = 0;                // presse-papiers ; secret : hors de l'historique et des autres appareils
+    virtual void paste(void) = 0;                                            // son texte revient par face->typed
+    virtual const char *icon(void) = 0;                                      // dessin de la touche Appli, police ml_icons_28
     virtual ~Platform() {}
 };
 struct Pointer { int x = 0, y = 0; bool down = false, seen = false, late = false; };                    // en points de la facade
@@ -29,6 +32,8 @@ void appInit(void);
 void appLoop(void);                                                          // toutes les 10 a 30 ms, tache graphique
 void appWheel(int points);                                                   // molette, a la position du pointeur
 void appClose(void);
+void appCopy(const std::string &s, bool secret);
+void appPaste(void);
 void appLog(const char *s);
 void toneFill(int16_t *out, int n);                                          // 44100 Hz, mono
 bool appLoad(const char *name, std::string &s);

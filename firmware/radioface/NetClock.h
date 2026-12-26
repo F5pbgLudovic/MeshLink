@@ -1,4 +1,4 @@
-// MeshLink V1.00 - (c) 2026 F5PBG - GPL v3
+// MeshLink - (c) 2026 F5PBG - GPL v3
 // Heure apres une coupure de courant. L'ecran n'a pas d'horloge sauvegardee : il la recoit des autres stations.
 // Une station mal reglee ne doit pas suffire : il en faut plusieurs du meme avis.
 #pragma once

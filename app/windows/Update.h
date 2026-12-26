@@ -1,4 +1,4 @@
-// MeshLink V1.00 - (c) 2026 F5PBG - GPL v3
+// MeshLink - (c) 2026 F5PBG - GPL v3
 // Mise a jour de MeshLink PC par la derniere version publiee sur GitHub.
 #pragma once
 #include <atomic>

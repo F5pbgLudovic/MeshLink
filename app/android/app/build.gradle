@@ -11,8 +11,8 @@ android {
         applicationId 'fr.f5pbg.meshlink'
         minSdk 26
         targetSdk 34
-        versionCode 1
-        versionName '1.00'
+        versionCode 2
+        versionName '1.01'
         // Essai des mises a jour avec un faux serveur sur ce PC (adb reverse) : MESHLINK_DEPOT=http://127.0.0.1:port/fichier
         def depot = System.getenv('MESHLINK_DEPOT') ?: ''
         buildConfigField 'String', 'DEPOT', '"' + depot + '"'

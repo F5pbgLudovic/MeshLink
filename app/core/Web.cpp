@@ -1,4 +1,4 @@
-// MeshLink V1.00 - (c) 2026 F5PBG - GPL v3
+// MeshLink - (c) 2026 F5PBG - GPL v3
 // Memes donnees publiques que l'ecran (firmware/radioface/FaceNet.cpp). Seule la position arrondie a 1 km part vers le serveur meteo.
 #include "Web.h"
 #include "RadioData.h"

@@ -1,4 +1,4 @@
-// MeshLink V1.00 - (c) 2026 F5PBG - GPL v3
+// MeshLink - (c) 2026 F5PBG - GPL v3
 #include "RadioFace.h"
 #include "Weather.h"
 #include "RadioData.h"
@@ -218,7 +218,7 @@ void RadioFace::message(uint32_t from, uint32_t to, uint8_t ch, uint32_t t, cons
     alertEnd = stay ? (lv_tick_get() + stay * 1000) | 1 : 0;
     light(host->dayBrightness());
     lv_display_trigger_activity(nullptr);
-    if (opt(2, 1, 1) || view == Write) { // ne jamais interrompre une saisie
+    if (opt(2, 1, 1) || view == Write || view == Device) { // ne jamais interrompre une saisie
         if (view == Night) show(Home);
         pending = A_BANNER;
     } else {
@@ -1207,6 +1207,7 @@ void RadioFace::onKey(lv_event_t *e)
 void RadioFace::typed(const char *s)
 {
     if (off || pending >= 0) return;
+    if (view == Device) { host->write(s); return; }
     size_t l = strlen(buf);
     const bool erase = *s == '\b', enter = *s == '\r';
     if (view != Write) { // taper ouvre la page Ecrire, ou repond au message affiche
@@ -1228,7 +1229,8 @@ void RadioFace::back(void)
 {
     if (view == Ring || view == Home || pending >= 0) return;
     if (view == Read) pending = A_CLOSE;
-    else pending = A_VIEW + (view == Place || view == Weather ? Set5 : view == App ? Set1 : Home);
+    else if (view == Device) pending = DEVICE + 1;
+    else pending = A_VIEW + (view == Place || view == Weather ? Set5 : Home);
 }
 void RadioFace::bWrite(void)
 {
@@ -1602,15 +1604,19 @@ void RadioFace::bPlace(void)
 }
 void RadioFace::bApp(void) // application Windows ou Android : reglages propres a l'ordinateur
 {
-    title("Application", Set1);
+    title("Application");
+    key(scr, 226, 6, 104, 44, "Réveil", A_VIEW + Alarm, F21);
+    key(scr, 336, 6, 132, 44, "Meshtastic", DEVICE, F21);
+    tabs(5);
+    const int tall = 324 + EXT;
     int y = 56;
     Host::Option o = {};
     int lines = 0;
     while (lines < 9 && host->option(lines, o)) lines++;
-    const int step = lines * 63 > 378 + EXT ? 67 : 63; // plus haut : la derniere ligne visible est coupee, on voit qu'il y a une suite
+    const int step = lines * 63 > tall ? 68 : 63; // plus haut : la derniere ligne visible est coupee, on voit qu'il y a une suite
     o = {};
-    lv_obj_t *b = box(scr, 0, 56, 480, 378 + EXT, BODY, 0);
-    if (lines * step > 378 + EXT) { // la suite en glissant
+    lv_obj_t *b = box(scr, 0, 56, 480, tall, BODY, 0);
+    if (lines * step > tall) { // la suite en glissant
         lv_obj_add_flag(b, (lv_obj_flag_t)(LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE));
         lv_obj_set_scroll_dir(b, LV_DIR_VER);
     }
@@ -1629,16 +1635,27 @@ void RadioFace::bApp(void) // application Windows ou Android : reglages propres 
     lv_obj_update_layout(b);
     lv_obj_scroll_to_y(b, appScroll, LV_ANIM_OFF);
     lv_obj_add_event_cb(b, [](lv_event_t *e) { F->appScroll = lv_obj_get_scroll_y((lv_obj_t *)lv_event_get_target(e)); }, LV_EVENT_SCROLL, nullptr);
-    box(scr, 14, 436 + EXT, 452, 1, RULE, 0);
-    lDate = text(scr, 14, 446 + EXT, 452, F18, C(TXT), "");
+    box(scr, 14, 381 + EXT, 452, 1, RULE, 0);
+    lDate = text(scr, 14, 386 + EXT, 452, F18, C(TXT), "");
+}
+void RadioFace::tabs(int m) // menus en bas ; sur le PC et le telephone, un de plus pour l'application
+{
+    static const char *I[5] = {"\uE08B", "\uE1DD", "\uE05D", "\uE122", "\uE409"};
+    const int n = host->app() ? 6 : 5, w = n == 6 ? 71 : 86, step = n == 6 ? 77 : 92;
+    for (int i = 0; i < n; i++) {
+        const char *s = I[i % 5];
+        const lv_font_t *f = i < 5 ? ICO : host->icon(&s);
+        lv_obj_t *k = key(scr, 12 + i * step, 414 + EXT, w, 60, i < 5 ? MENU[i].name : "Appli", A_VIEW + (i < 5 ? Set1 + i : App), F18, i == m);
+        lv_obj_align(lv_obj_get_child(k, 0), LV_ALIGN_CENTER, 0, 16);
+        text(k, 0, 6, w, f, i == m ? C(0x171412) : lum(), s, LV_TEXT_ALIGN_CENTER);
+    }
 }
 void RadioFace::bSettings(int m)
 {
     char s[40];
     snprintf(s, sizeof(s), "Réglages %d", m + 1);
     title(s);
-    if (host->app()) key(scr, 336, 6, 132, 44, "Application", A_VIEW + App, F21);
-    else key(scr, 336, 6, 132, 44, "Meshtastic", A_CLASSIC, F21);
+    key(scr, 336, 6, 132, 44, "Meshtastic", host->app() ? (int)DEVICE : (int)A_CLASSIC, F21);
     key(scr, 226, 6, 104, 44, "Réveil", A_VIEW + Alarm, F21);
     for (int l = 0; l < 5 && MENU[m].line[l].label; l++) {
         const Line &q = MENU[m].line[l];
@@ -1709,12 +1726,7 @@ void RadioFace::bSettings(int m)
         }
         if (l < 4 && MENU[m].line[l + 1].label) box(scr, 14, y + 67, 452, 1, RULE, 0);
     }
-    static const char *I[5] = {"\uE08B", "\uE1DD", "\uE05D", "\uE122", "\uE409"};
-    for (int i = 0; i < 5; i++) {
-        lv_obj_t *k = key(scr, 12 + i * 92, 414 + EXT, 86, 60, MENU[i].name, A_VIEW + Set1 + i, F18, i == m);
-        lv_obj_align(lv_obj_get_child(k, 0), LV_ALIGN_CENTER, 0, 16);
-        text(k, 0, 6, 86, ICO, i == m ? C(0x171412) : lum(), I[i], LV_TEXT_ALIGN_CENTER);
-    }
+    tabs(m);
 }
 
 // ---------------------------------------------------------------- vie de la facade
@@ -1740,6 +1752,7 @@ void RadioFace::build(void)
     case Help: bHelp(); break;
     case Place: bPlace(); break;
     case App: bApp(); break;
+    case Device: host->page(); break;
     case Classic: break;
     default: bSettings(view - Set1);
     }
@@ -1942,7 +1955,8 @@ void RadioFace::gpsLoop(uint32_t ms)
 }
 void RadioFace::act(int c)
 {
-    if (c == A_NIGHT) { // apercu
+    if (c >= DEVICE) host->press(c - DEVICE);
+    else if (c == A_NIGHT) { // apercu
         preview = preview ? 0 : lv_tick_get() | 1;
         show(preview ? Night : Set4);
     } else if (c == A_PLACE) {
@@ -2078,7 +2092,7 @@ void RadioFace::act(int c)
             banner = box(scr, 12, 6, 456, 68, 0, 8);
             lv_obj_set_style_bg_color(banner, lum(), 0);
             lv_obj_add_flag(banner, LV_OBJ_FLAG_CLICKABLE);
-            lv_obj_add_event_cb(banner, onClick, LV_EVENT_CLICKED, (void *)(intptr_t)(view == Write ? A_VIEW + Write : A_READ + msgs - 1));
+            lv_obj_add_event_cb(banner, onClick, LV_EVENT_CLICKED, (void *)(intptr_t)(view == Write || view == Device ? A_VIEW + view : A_READ + msgs - 1));
             snprintf(s, sizeof(s), "%s, %s", nameOf(m.from, n, sizeof(n)), m.direct ? "privé" : chanName(m.ch));
             text(banner, 14, 6, 428, F21, C(0x171412), s);
             text(banner, 14, 34, 428, F21, C(0x171412), m.text);
@@ -2188,7 +2202,7 @@ void RadioFace::loop(void)
     bool night = isNight();
     if (view == Home && night && idle > 20000 && !banner) show(Night);
     else if (view == Night && !night && !preview) show(Home);
-    else if (view != Home && view != Night && view != Ring && idle > (view == Classic ? host->classicIdle() : 180000u) && !(view == Read && alerting)) show(Home);
+    else if (view != Home && view != Night && view != Ring && idle > (view == Classic ? host->classicIdle() : 180000u) && !(view == Read && alerting) && !(view == Device && host->keep())) show(Home);
     if (fresh) {
         fresh = false;
         if (view == Radio) radioFresh();

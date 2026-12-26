@@ -1,4 +1,4 @@
-// MeshLink V1.00 - facade "poste radio" pour SenseCAP Indicator (480x480)
+// MeshLink - facade "poste radio" pour SenseCAP Indicator (480x480)
 // (c) 2026 F5PBG - GPL v3. S'ajoute a l'interface Meshtastic (device-ui) sans la remplacer.
 #pragma once
 #include "RadioData.h"
@@ -37,8 +37,15 @@ class RadioFace
         virtual bool option(int, Option &) { return false; } // ligne i de la page Application, faux apres la derniere
         virtual void setOption(int, int) {}
         virtual void linkState(char *s, size_t n) { if (n) s[0] = 0; }
+        // Reglages de Meshtastic dans ces applications (app/core/Params.cpp) ; l'ecran a les siens
+        virtual void page(void) {}
+        virtual void press(int) {}
+        virtual void write(const char *) {} // clavier du PC
+        virtual bool keep(void) { return false; } // reglage en cours : ne pas revenir a l'horloge
+        virtual const lv_font_t *icon(const char **s) { *s = ""; return LV_FONT_DEFAULT; } // dessin de la touche Appli
     };
-    enum View { Home, Night, Read, Messages, Write, Stations, Radio, Set1, Set2, Set3, Set4, Set5, Weather, Alarm, Ring, Help, Place, App, Classic };
+    enum View { Home, Night, Read, Messages, Write, Stations, Radio, Set1, Set2, Set3, Set4, Set5, Weather, Alarm, Ring, Help, Place, App, Device, Classic };
+    enum { DEVICE = 3000 }; // codes d'action de la page Device : 1 revient en arriere
 
     static RadioFace *create(Host *h);
     void show(View v);
@@ -84,6 +91,7 @@ class RadioFace
     uint32_t nextAlarm(int *which = nullptr); // heure UTC de la prochaine sonnerie, 0 si aucune
 
   private:
+    friend struct Params;
     int appScroll = 0; // page Application : place dans la liste
     struct Node { uint32_t num, heard; int32_t lat, lon; char sn[6]; char ln[40]; uint8_t via; }; // via : 0 inconnu, 1 radio, 2 Internet
     struct Msg { uint32_t from, time; uint8_t ch, st; bool direct, mine, unread; char text[238]; };
@@ -133,7 +141,7 @@ class RadioFace
     void infoText(int k, char *name, char *val);
     float meterPos(void);
     void bHome(void); void bNight(void); void bRead(void); void bMessages(void); void bWrite(void);
-    void bStations(void); void bRadio(void); void bHelp(void); void radioFresh(void); void radioTexts(void); void stormText(char *s, uint32_t &col); void bSettings(int m); void bWeather(void); void bAlarm(void); void bRing(void); void bPlace(void); void bApp(void); void card(lv_obj_t *p, int y, int i); void placeTexts(void); void transmit(double la, double lo); void gpsLoop(uint32_t ms); bool gpsLive(void) { return gpsTick && lv_tick_get() - gpsTick < 10000; }
+    void bStations(void); void bRadio(void); void bHelp(void); void radioFresh(void); void radioTexts(void); void stormText(char *s, uint32_t &col); void bSettings(int m); void tabs(int m); void bWeather(void); void bAlarm(void); void bRing(void); void bPlace(void); void bApp(void); void card(lv_obj_t *p, int y, int i); void placeTexts(void); void transmit(double la, double lo); void gpsLoop(uint32_t ms); bool gpsLive(void) { return gpsTick && lv_tick_get() - gpsTick < 10000; }
     lv_color_t tone(const Msg &m);
     Node *gateway(void); int source(double &la, double &lo); // 0 rien, 1 attente, 2 position connue
     void ring(void); void ringEnd(bool again); void ringLoop(uint32_t ms); void bell(char *out);

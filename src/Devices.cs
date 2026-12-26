@@ -1,4 +1,4 @@
-// MeshLink V1.00 - (c) 2026 F5PBG - GPL v3
+// MeshLink - (c) 2026 F5PBG - GPL v3
 // Recherche des appareils par leur identifiant USB ; aucun autre port serie n'est ouvert.
 using System;
 using System.Collections.Generic;
@@ -12,11 +12,9 @@ namespace MeshLink
     public sealed class Turn : IDisposable
     {
         readonly System.Threading.Mutex m = new System.Threading.Mutex(false, @"Local\MeshLinkReglage");
-        public Turn()
-        {
-            System.Threading.Mutex pc;
-            if (System.Threading.Mutex.TryOpenExisting(@"Local\MeshLinkPC", out pc)) { pc.Dispose(); System.Threading.Thread.Sleep(1500); }
-        }
+        public Turn() { if (PcOpen) System.Threading.Thread.Sleep(1500); }
+        /// <summary>MeshLink PC est ouvert.</summary>
+        public static bool PcOpen { get { System.Threading.Mutex pc; if (!System.Threading.Mutex.TryOpenExisting(@"Local\MeshLinkPC", out pc)) return false; pc.Dispose(); return true; } }
         public void Dispose() { m.Dispose(); }
     }
     public static class Devices

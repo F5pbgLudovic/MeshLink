@@ -1,4 +1,4 @@
-// MeshLink V1.00 - (c) 2026 F5PBG - GPL v3
+// MeshLink - (c) 2026 F5PBG - GPL v3
 // Donnees publiques : hamqsl.com (N0NBH), swpc.noaa.gov (tempetes), dxsummit.fi et serveurs meteo (Weather.h).
 // Seule la position arrondie a 1 km environ part vers le serveur meteo choisi.
 #if defined(ARDUINO_ARCH_ESP32)

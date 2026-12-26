@@ -1,4 +1,4 @@
-// MeshLink Android V1.00 - (c) 2026 F5PBG - GPL v3
+// MeshLink Android - (c) 2026 F5PBG - GPL v3
 // Heure du reveil, ou telephone redemarre, mis a jour, remis a l'heure : le prochain reveil est confie de nouveau a Android.
 package fr.f5pbg.meshlink;
 

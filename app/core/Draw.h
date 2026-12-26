@@ -1,4 +1,4 @@
-// MeshLink V1.00 - (c) 2026 F5PBG - GPL v3
+// MeshLink - (c) 2026 F5PBG - GPL v3
 // Dessin vectoriel de la facade : LVGL place les elements sur 480 x 480, ce module les trace a la taille reelle de la fenetre.
 #pragma once
 #include <stdint.h>

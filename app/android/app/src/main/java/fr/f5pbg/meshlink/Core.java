@@ -1,4 +1,4 @@
-// MeshLink Android V1.00 - (c) 2026 F5PBG - GPL v3
+// MeshLink Android - (c) 2026 F5PBG - GPL v3
 // Pont entre Android et le coeur commun (app/core) : il vit avec le programme, avec ou sans l'ecran.
 package fr.f5pbg.meshlink;
 
@@ -7,6 +7,8 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.media.AudioAttributes;
@@ -14,6 +16,7 @@ import android.media.AudioFormat;
 import android.media.AudioTrack;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PersistableBundle;
 import android.view.Surface;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -28,11 +31,12 @@ final class Core {
     static native boolean back();                    // faux : deja a l'accueil
     static native void run(boolean visible, boolean service);
     static native long next();                       // prochain reveil, secondes UTC, 0 si aucun
-    static native int state();                       // bits : 1 sonne, 2 rappel attendu, 4 rester relie, 8 ecran allume, 16 relie, 32 mises a jour manuelles
+    static native int state();                       // bits : 1 sonne, 2 rappel attendu, 4 rester relie, 8 ecran allume, 16 relie, 32 mises a jour manuelles, 64 echange de reglages en cours, 128 reglages modifies et pas encore enregistres
     static native void fill(short[] b);
     static native String journal();
     static native void log(String s);
     static native void note(String s);               // etat des mises a jour
+    static native void pasted(String s);             // texte demande par askPaste
     static native String[] readGateway();            // bloquant : erreur, nom, nom court, Gaulix, compte present, source, position, version
     static native String writeGateway(String[] v);   // bloquant : nom, nom court, Gaulix, identifiant, mot de passe, source, position
     static native String gatewayStep();
@@ -116,6 +120,25 @@ final class Core {
     }
     static void changed() { main.post(() -> { if (screen != null) screen.apply(); }); } // une option vient de changer
     static void openGateway() { main.post(() -> { if (screen != null) screen.startActivity(new Intent(screen, Gateway.class)); }); }
+    static void copy(String s, boolean secret) {
+        main.post(() -> {
+            try {
+                ClipData d = ClipData.newPlainText("MeshLink", s);
+                if (secret) { PersistableBundle x = new PersistableBundle(); x.putBoolean("android.content.extra.IS_SENSITIVE", true); d.getDescription().setExtras(x); } // Android 13 et suivants ne l'affiche pas
+                app.getSystemService(ClipboardManager.class).setPrimaryClip(d);
+            } catch (Exception e) { log("copie impossible"); }
+        });
+    }
+    static void askPaste() {
+        main.post(() -> {
+            String s = "";
+            try {
+                ClipData d = app.getSystemService(ClipboardManager.class).getPrimaryClip();
+                if (d != null && d.getItemCount() > 0) s = d.getItemAt(0).coerceToText(app).toString();
+            } catch (Exception e) { log("collage impossible"); }
+            pasted(s.length() > 250 ? s.substring(0, 250) : s); // plus long qu'aucun reglage : la saisie le dira
+        });
+    }
     static void searchUpdate() { main.post(() -> Update.search(true)); }
     static void send() { main.post(() -> { if (screen != null) screen.sendJournal(); }); }
 }

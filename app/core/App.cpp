@@ -1,6 +1,7 @@
-// MeshLink V1.00 - (c) 2026 F5PBG - GPL v3
+// MeshLink - (c) 2026 F5PBG - GPL v3
 #include "App.h"
 #include "Draw.h"
+#include "Params.h"
 #include "Web.h"
 #include <atomic>
 #include <chrono>
@@ -15,6 +16,7 @@ static FILE *file(const std::string &p, const wchar_t *m) { wchar_t w[600]; Mult
 #else
 #define OPEN(p, m) fopen((p).c_str(), m)
 #endif
+LV_FONT_DECLARE(ml_icons_28)
 Pointer pointer;
 Mesh mesh;
 RadioFace *face;
@@ -150,9 +152,14 @@ struct AppHost : RadioFace::Host {
     bool app(void) override { return true; }
     bool option(int i, Option &o) override { return os->option(i, o); }
     void setOption(int i, int v) override { os->setOption(i, v); }
+    void page(void) override { paramsPage(); }
+    void press(int c) override { paramsPress(c); }
+    void write(const char *s) override { paramsTyped(s); }
+    bool keep(void) override { return paramsState() != 0; }
+    const lv_font_t *icon(const char **s) override { *s = os->icon(); return &ml_icons_28; }
     void linkState(char *s, size_t n) override
     {
-        static const char *T[7] = {"Recherche de l'appareil…", "Lecture de l'appareil…", "", "Appareil laissé au réglage en cours", "Appareil introuvable, nouvel essai automatique", "Appareil pris par un autre programme ou téléphone", "Pas de Wi-Fi : appareil hors de portée"};
+        static const char *T[7] = {"Recherche de l'appareil…", "Lecture de l'appareil…", "", "Appareil laissé au réglage en cours", "Appareil introuvable, nouvel essai automatique", "Pris par un autre programme, un appui le reprend", "Pas de Wi-Fi : appareil hors de portée"};
         if (mesh.state == Mesh::Connected && !demo) snprintf(s, n, "Relié, Meshtastic %s ; reçus : %d radio, %d Internet", mesh.version.substr(0, mesh.version.rfind('.')).c_str(), mesh.radio, mesh.internet);
         else snprintf(s, n, "%s", demo ? "Démonstration" : T[mesh.state % 7]);
     }
@@ -215,7 +222,7 @@ void appInit(void)
     std::string s;
     if (!demo && appLoad("internet", s) && s.size() == 1) web = s[0] != 0;
     face = RadioFace::create(&host);
-    if (demo) showDemo(face);
+    if (demo) { showDemo(face); paramsDemo(false); }
     else {
         if (appLoad("moi", s) && s.size() == 4) { uint32_t v; memcpy(&v, s.data(), 4); mesh.me = v; face->setOwn(v); }
         loadPast();
@@ -246,6 +253,7 @@ void appLoop(void)
         if (pastDirty && ticks() - pastTick > 1000) { pastDirty = false; savePast(); }
     }
     face->loop();
+    paramsLoop();
     if (arrived) { // la facade l'affiche ou le signale, mais la fenetre n'est pas devant
         arrived = false;
         if (face->alerted() && !os->foreground()) {
@@ -259,6 +267,7 @@ void appLoop(void)
 }
 void appPress(bool down)
 {
+    if (down && mesh.state == Mesh::Taken) mesh.restart(); // l'utilisateur est la : reprendre l'appareil laisse a un autre
     if (down) { if (!pointer.down) pointer.seen = false; pointer.down = true; pointer.late = false; }
     else if (pointer.down && !pointer.seen) pointer.late = true; // relache avant d'avoir ete lu : le sera juste apres
     else pointer.down = false;
@@ -269,8 +278,10 @@ void appWheel(int d)
     lv_obj_t *o = lv_indev_search_obj(lv_screen_active(), &p);
     for (; o; o = lv_obj_get_parent(o)) {
         if (!lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE)) continue;
-        if (lv_obj_get_scroll_dir(o) == LV_DIR_HOR) { lv_obj_scroll_by_bounded(o, d, 0, LV_ANIM_ON); break; }
-        if (lv_obj_get_scroll_top(o) > 0 || lv_obj_get_scroll_bottom(o) > 0) { lv_obj_scroll_by_bounded(o, 0, d, LV_ANIM_ON); break; }
+        lv_point_t e;
+        lv_obj_get_scroll_end(o, &e); // partir de l'arrivee du mouvement en cours : les crans rapides s'ajoutent
+        if (lv_obj_get_scroll_dir(o) == LV_DIR_HOR) { lv_obj_scroll_to_x(o, e.x - d, LV_ANIM_ON); break; }
+        if (lv_obj_get_scroll_top(o) > 0 || lv_obj_get_scroll_bottom(o) > 0) { lv_obj_scroll_to_y(o, e.y - d, LV_ANIM_ON); break; }
     }
     lv_display_trigger_activity(nullptr);
 }
@@ -278,8 +289,11 @@ void appClose(void)
 {
     if (demo) return;
     if (pastDirty) savePast();
+    paramsClose();
     mesh.stop();
 }
+void appCopy(const std::string &s, bool secret) { os->copy(s, secret); }
+void appPaste(void) { os->paste(); }
 std::string appReport(void)
 {
     static const char *T[7] = {"recherche", "lecture", "relie", "en pause", "introuvable", "pris", "sans Wi-Fi"};

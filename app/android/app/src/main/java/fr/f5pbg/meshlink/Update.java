@@ -1,4 +1,4 @@
-// MeshLink Android V1.00 - (c) 2026 F5PBG - GPL v3
+// MeshLink Android - (c) 2026 F5PBG - GPL v3
 // Mise a jour par la derniere version publiee sur GitHub. Android refuse de lui-meme un fichier signe par quelqu'un d'autre.
 package fr.f5pbg.meshlink;
 
@@ -32,7 +32,7 @@ public class Update extends BroadcastReceiver {
         SharedPreferences p = Core.app.getSharedPreferences("maj", 0);
         long t = System.currentTimeMillis(), last = p.getLong("vue", 0);
         if (busy) return;
-        if (ready != null) { if (now || !silent() && !shown) install(); return; }
+        if (ready != null) { if (now || !silent() && !shown && calm()) install(); return; }
         if (!now && t > last && t - last < 24 * 3600000L && BuildConfig.DEPOT.isEmpty()) return;
         busy = true;
         if (now) Core.note("recherche…");
@@ -42,19 +42,20 @@ public class Update extends BroadcastReceiver {
             busy = false;
             if (!s.isEmpty()) Core.log("mise a jour : " + s);
             Core.note(s);
-            if (ready != null) Core.main.post(() -> { if (now || Core.screen != null && !silent()) install(); });
+            if (ready != null) Core.main.post(() -> { if (now || Core.screen != null && !silent() && calm()) install(); });
         }, "maj").start();
     }
     /** MeshLink quitte l'ecran : le bon moment pour se remplacer sans deranger. */
     static void left() {
-        if (ready == null || !silent() || (Core.state() & 3) != 0) return;
+        if (ready == null || !silent() || Gateway.used() || (Core.state() & 195) != 0) return; // ni pendant un reveil, ni avec des reglages en cours
         long n = Core.next();
         if (n != 0 && n * 1000 - System.currentTimeMillis() < 180000) return; // reveil proche
-        Core.main.postDelayed(() -> { if (Core.screen == null && ready != null) install(); }, 3000);
+        Core.main.postDelayed(() -> { if (Core.screen == null && !Gateway.used() && (Core.state() & 195) == 0 && ready != null) install(); }, 3000);
     }
     // Depuis Android 12, un programme deja autorise a installer se met a jour sans confirmation
     private static boolean silent() { return Build.VERSION.SDK_INT >= 31 && Core.app.getPackageManager().canRequestPackageInstalls() && !Core.app.getSharedPreferences("maj", 0).getBoolean("confirme", false); }
 
+    private static boolean calm() { return (Core.state() & 192) == 0; } // pas de question au milieu d'un reglage
     static boolean newer(String a, String b) {
         String[] x = a.split("\\."), y = b.split("\\.");
         for (int i = 0; i < Math.max(x.length, y.length); i++) {

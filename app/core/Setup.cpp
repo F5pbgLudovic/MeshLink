@@ -1,6 +1,7 @@
-// MeshLink V1.00 - (c) 2026 F5PBG - GPL v3
+// MeshLink - (c) 2026 F5PBG - GPL v3
 #include "Setup.h"
 #include "Wire.h"
+#include <atomic>
 #include <map>
 #include <math.h>
 #include <mutex>
@@ -8,12 +9,14 @@
 #include <random>
 #include <stdlib.h>
 #include <time.h>
-static const int PORT = 4403, SHARED = 4404;
+static const int PORT = 4403;
 static const uint64_t RAK4631 = 9;
 static uint32_t ticks(void) { return (uint32_t)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
-static void nap(int ms) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); }
 static std::mutex gate, one;
 static std::string step;
+static std::atomic<bool> leave{false};
+void deviceLeave(void) { leave = true; }
+static void nap(int ms) { for (const uint32_t t0 = ticks(); ticks() - t0 < (uint32_t)ms && !leave;) std::this_thread::sleep_for(std::chrono::milliseconds(ms < 100 ? ms : 100)); }
 static void say(const std::string &s) { std::lock_guard<std::mutex> l(gate); step = s; }
 std::string gatewayStep(void) { std::lock_guard<std::mutex> l(gate); return step; }
 
@@ -25,12 +28,12 @@ struct Talk {
     uint32_t me = 0;
     uint64_t hw = 0;
     std::string version;
-    In owner, place;
+    In owner, place, about; // about : ce que ce modele sait faire
     std::map<int, In> config, module;
     std::map<int, In> channel;
-    std::map<uint32_t, In> answers;
+    std::map<uint32_t, In> answers, replies; // replies : reponses a une question, sans les accuses de reception
     bool done = false, bad = false;
-    ~Talk() { if (w.s != INVALID_SOCKET) w.write(frame(Out().u(4, 1).s)); }
+    ~Talk() { if (w.live() && w.write(frame(Out().u(4, 1).s))) w.finish(leave ? 3000 : 1000); }
     void handle(const std::string &m)
     {
         const In r(m);
@@ -41,9 +44,9 @@ struct Talk {
         else if (r.has(5)) first(In(r.d(5)), config);
         else if (r.has(9)) first(In(r.d(9)), module);
         else if (r.has(10)) { const In c(r.d(10)); channel[(int)c.u(1)] = c; }
-        else if (r.has(13)) { const In d(r.d(13)); hw = d.u(9); version = d.d(1); }
+        else if (r.has(13)) { about = In(r.d(13)); hw = about.u(9); version = about.d(1); }
         else if (r.has(7)) { if (r.u(7) == 69420) done = true; }
-        else if (r.has(2)) { const In d(In(r.d(2)).d(4)); if ((d.u(1) == 5 || d.u(1) == 6) && d.u(6)) answers[(uint32_t)d.u(6)] = d; }
+        else if (r.has(2)) { const In d(In(r.d(2)).d(4)); if ((d.u(1) == 5 || d.u(1) == 6) && d.u(6)) { answers[(uint32_t)d.u(6)] = d; if (d.u(1) == 6) replies[(uint32_t)d.u(6)] = In(d.d(2)); } }
     }
     bool pump(void)
     {
@@ -64,9 +67,9 @@ struct Talk {
     }
     bool open(const std::string &a) // lit les seuls reglages
     {
-        if (!w.tcp(a, 4000, PORT)) return false;
+        if (a.compare(0, 3, "COM") ? !w.tcp(a, 4000, PORT) : !w.com(a)) return false;
         uint32_t t0 = ticks(), asked = 0;
-        while (!done && ticks() - t0 < 20000) {
+        while (!done && !leave && ticks() - t0 < 20000) {
             if (!asked || ticks() - asked > 8000) {
                 asked = ticks() | 1;
                 w.write(std::string(32, (char)0xC3));
@@ -77,13 +80,38 @@ struct Talk {
         }
         return done && !bad && me;
     }
-    void admin(const In &m, int seconds) // certaines versions ne confirment pas : le resultat est relu ensuite
+    uint32_t order(const In &m, bool question)
     {
         static std::mt19937 g(std::random_device{}());
         const uint32_t id = (uint32_t)(g() & 0x7fffffff) | 1;
-        const std::string d = Out().u(1, 6).b(2, m.bytes()).s;
+        const std::string d = Out().u(1, 6).b(2, m.bytes()).u(3, question).s;
         w.write(frame(Out().b(1, Out().fix(2, me).b(4, d).fix(6, id).u(10, 1).s).s));
-        for (const uint32_t t0 = ticks(); ticks() - t0 < (uint32_t)seconds * 1000 && !answers.count(id);) if (!pump()) return;
+        return id;
+    }
+    bool admin(const In &m, int seconds, bool question = false) // faux : refuse, su seulement si la question est posee ; certaines versions ne confirment pas : le resultat est relu ensuite
+    {
+        const uint32_t id = order(m, question), t0 = ticks();
+        // Le programme se ferme : tout envoyer sans s'attarder, mais pas d'un bloc, l'appareil ne garde que quatre ordres en attente
+        while (!answers.count(id) && ticks() - t0 < (!leave ? seconds * 1000u : seconds > 5 ? 8000u : 400u)) if (!pump()) break;
+        return !refusal(id);
+    }
+    uint32_t refusal(uint32_t id) const // 32 et plus : l'appareil ne veut pas de cet ordre
+    {
+        const auto a = answers.find(id);
+        const uint32_t e = a != answers.end() && a->second.u(1) == 5 ? (uint32_t)In(a->second.d(2)).u(3) : 0;
+        return e >= 32 ? e : 0;
+    }
+    bool locked(void) { return config[8].u(4); } // reglable a distance seulement
+    // Messages predefinis et sonnerie : lus a part, absents de certains modeles
+    In texts[2];
+    bool told[2] = {};
+    void askTexts(void)
+    {
+        const bool ask[2] = {module.count(7) && !(about.u(12) & 0x40), module.count(3) && !(about.u(12) & 4)};
+        uint32_t id[2];
+        for (int i = 0; i < 2; i++) if (ask[i]) id[i] = order(In().set(i ? 14 : 10, 1), true);
+        for (const uint32_t t0 = ticks(); ticks() - t0 < 1500 && ((ask[0] && !replies.count(id[0])) || (ask[1] && !replies.count(id[1])));) if (!pump()) return;
+        for (int i = 0; i < 2; i++) if (ask[i] && replies.count(id[i]) && replies[id[i]].has(i ? 15 : 11)) { told[i] = true; texts[i] = In().put(1, 2, 0, replies[id[i]].d(i ? 15 : 11)); }
     }
 };
 
@@ -184,46 +212,80 @@ std::string gatewayCheck(const Gateway &g)
 // ---------------------------------------------------------------- deroulement
 struct Hold { // la liaison habituelle s'efface, celle du PC aussi
     Mesh &m;
-    std::string pc;
+    std::string pc, refused; // refused : un autre MeshLink regle deja l'appareil
+    bool held = false;
     Hold(Mesh &x) : m(x)
     {
-        m.hold = true;
+        if (m.paused && !m.seek) refused = "Le programme MeshLink se sert de l'appareil en ce moment. Réessayez dans un instant.";
+        else if (m.yield) refused = "Le téléphone règle l'appareil en ce moment. Réessayez dans un instant.";
+        if (!refused.empty()) return;
+        held = m.hold = true;
         m.restart();
-        for (int i = 0; m.running() && m.state != Mesh::Paused && i < 100; i++) nap(100);
-        const auto l = m.scan(SHARED, true);
-        if (!l.empty()) { pc = l[0]; tell(300); nap(1500); }
+        for (int i = 0; m.running() && m.state != Mesh::Paused && i < 100 && !leave; i++) nap(100);
+        if (!m.seek) return;
+        const auto l = m.scan(m.door, true);
+        if (l.empty()) return;
+        pc = l[0];
+        if (tell(300)) nap(1500);
+        else { pc = ""; refused = "MeshLink PC règle l'appareil en ce moment. Réessayez dans un instant."; }
     }
-    void tell(uint32_t v)
+    bool tell(uint32_t v) // faux : le PC est lui-meme en train de le regler ; les PC en version 1.00 ne repondent pas
     {
         Wire w;
-        if (pc.empty() || !w.tcp(pc, 3000, SHARED)) return;
+        if (pc.empty() || !w.tcp(pc, 3000, m.door)) return true;
         w.write(frame(Out().u(100, v).s));
-        nap(300);
+        std::string in;
+        char b[2048];
+        for (const uint32_t t0 = ticks(); ticks() - t0 < (v > 1 ? 1000u : 300u);) {
+            const int n = w.read(b, sizeof(b));
+            if (n < 0) break;
+            in.append(b, n);
+            if (in.find(frame(Out().u(101, 1).s)) != std::string::npos) return true;
+            if (in.find(frame(Out().u(101, 2).s)) != std::string::npos) return false;
+        }
+        return true;
     }
     ~Hold()
     {
+        if (!held) return;
         tell(1);
         m.hold = false;
         m.restart();
     }
 };
-static bool reach(Mesh &m, Talk &t, int seconds, std::string &address)
+static bool stranger; // un autre appareil repond a sa place
+static bool reach(Mesh &m, Talk &t, int seconds, std::string &address, uint32_t who = 0) // il refuse toute liaison jusqu'a 21 s apres l'arrivee d'un programme ; who : celui-la et aucun autre
 {
     const uint32_t t0 = ticks();
+    stranger = false;
     for (int turn = 0;; turn++) {
         std::vector<std::string> l;
-        if (!address.empty()) l.push_back(address);
-        if (address.empty() || turn % 4 == 3) for (auto &a : m.scan(PORT, true)) if (a != address) l.push_back(a); // son adresse a pu changer
+#ifdef _WIN32
+        if (m.serial) l.push_back(serialPort()); // l'ecran, branche en USB
+        else
+#endif
+        {
+            if (!address.empty()) l.push_back(address);
+            if (address.empty() || turn % 4 == 3) for (auto &a : m.scan(PORT, true)) if (a != address) l.push_back(a); // son adresse a pu changer
+        }
         for (auto &a : l) {
             t.~Talk();
             new (&t) Talk();
-            if (t.open(a) && t.hw == RAK4631) { if (a != address) { address = a; if (m.found) m.found(a); } return true; }
+            if (a.empty() || leave || !t.open(a) || (t.hw != RAK4631 && !m.serial)) continue;
+            if (who && t.me != who) { stranger |= m.serial || a == address; continue; }
+            if (!m.serial && a != address) { address = a; if (m.found) m.found(a); }
+            return true;
         }
-        if (ticks() - t0 > (uint32_t)seconds * 1000) return false;
+        if (leave || (stranger && turn > 2) || ticks() - t0 > (uint32_t)seconds * 1000) return false; // ailleurs non plus
         nap(1000);
     }
 }
-static const char *LOST = "Boîtier introuvable. Vérifiez qu'il est alimenté et que ce téléphone est sur le même réseau Wi-Fi.";
+static std::string gone(Mesh &m)
+{
+    if (stranger) return "Un autre appareil répond à la place de celui qui a été lu. Rien n'a été modifié : relisez d'abord ses réglages.";
+    return m.serial ? "Écran introuvable. Vérifiez que son câble USB est branché et qu'il est allumé." :
+        m.seek ? "Boîtier introuvable. Vérifiez qu'il est alimenté et que ce téléphone est sur le même réseau Wi-Fi." : "Boîtier introuvable. Vérifiez qu'il est alimenté et relié au même réseau que cet ordinateur.";
+}
 static void read(Talk &t, Gateway &g)
 {
     const In q(t.module[1]);
@@ -236,15 +298,21 @@ static void read(Talk &t, Gateway &g)
     g.user = g.pass = "";
     g.about = "Meshtastic " + t.version.substr(0, t.version.rfind('.'));
 }
+static In now(void) { return In().fix(43, (uint32_t)time(nullptr)); }
+static const char *LOCKED = "Cet appareil est réglable à distance seulement : il refuse les réglages faits ici.";
+static uint32_t last; // boitier du formulaire
+static std::string sent(const char *what) { return std::string("Les réglages sont envoyés, mais ") + what + " ne répond plus. Attendez une minute puis relisez-les."; }
 std::string gatewayRead(Mesh &m, Gateway &g)
 {
     std::lock_guard<std::mutex> l(one);
     say("Lecture du boîtier");
     Hold h(m);
+    if (!h.refused.empty()) return h.refused;
     Talk t;
     std::string a = m.address;
-    if (!reach(m, t, 20, a)) { m.log("reglage : boitier introuvable"); return LOST; }
+    if (!reach(m, t, 30, a)) { m.log("reglage : boitier introuvable"); return gone(m); }
     read(t, g);
+    last = t.me;
     m.address = a;
     m.log("reglage : boitier lu");
     return "";
@@ -255,7 +323,7 @@ std::string gatewayChanges(Mesh &m, const Gateway &g, std::vector<std::string> &
     Hold h(m);
     Talk t;
     std::string a = m.address;
-    if (!reach(m, t, 20, a)) return LOST;
+    if (!reach(m, t, 30, a)) return gone(m);
     names = differences(t, g);
     for (auto &x : wanted(t, g))
         for (int k : {34, 35}) {
@@ -273,19 +341,23 @@ std::string gatewayWrite(Mesh &m, const Gateway &g)
     std::lock_guard<std::mutex> l(one);
     say("Lecture du boîtier");
     Hold h(m);
+    if (!h.refused.empty()) return h.refused;
     std::string a = m.address;
-    auto now = [] { return In().fix(43, (uint32_t)time(nullptr)); };
     for (int turn = 1;; turn++) {
+        bool denied = false;
         {
             Talk t;
-            if (!reach(m, t, 60, a)) return LOST;
+            if (!reach(m, t, 60, a, last)) return turn > 1 ? sent("le boîtier") : gone(m);
+            last = t.me;
+            if (t.locked()) return LOCKED;
             if (!t.config.count(6) || !t.config.count(1) || !t.config.count(2) || !t.config.count(4) || !t.module.count(1)) return "Le boîtier n'a pas donné tous ses réglages. Rien n'a été modifié, recommencez.";
             t.admin(now(), 2);
             t.admin(In().set(64, 1), 3);
             const Orders o = wanted(t, g);
             for (size_t i = 0; i < o.size(); i++) {
                 say("Écriture : " + o[i].first + ", " + std::to_string(i + 1) + " sur " + std::to_string(o.size()));
-                t.admin(o[i].second, 3);
+                const bool net = o[i].second.has(35); // Internet : l'appareil essaie d'abord ce serveur et ce compte
+                if (!t.admin(o[i].second, net ? 20 : 3, net)) denied = true;
             }
             double la, lo;
             if (g.source == 0 && (g.place != placeText(t.place) || sourceOf(t.config[2])) && placeOf(g.place, la, lo)) t.admin(In().msg(41, In().fix(1, (uint32_t)(int32_t)lround(la * 1e7)).fix(2, (uint32_t)(int32_t)lround(lo * 1e7)).set(5, 1)), 3);
@@ -296,14 +368,209 @@ std::string gatewayWrite(Mesh &m, const Gateway &g)
         nap(9000);
         say("Relecture");
         Talk t;
-        if (!reach(m, t, 90, a)) return "Les réglages sont envoyés, mais le boîtier ne répond plus. Attendez une minute puis relisez-les.";
+        if (!reach(m, t, 90, a, last)) return sent("le boîtier");
         t.admin(now(), 2);
         const auto d = differences(t, g);
         m.address = a;
         if (d.empty()) { m.log("reglage : boitier regle, relu, conforme"); return ""; }
         std::string n;
         for (auto &x : d) n += (n.empty() ? "" : ", ") + x;
-        m.log(("reglage : a refaire : " + n).c_str());
+        m.log(("reglage : a refaire : " + n + (denied ? ", serveur ou compte refuse" : "")).c_str());
+        if (denied && d.size() == 1) return std::string("Le boîtier n'a pas pu se relier au serveur Internet ") + (g.gaulix ? "avec ce compte Gaulix. Vérifiez l'identifiant et le mot de passe" : "de Meshtastic") + ". Le reste est enregistré.";
         if (turn == 3) return "Réglages non conservés par le boîtier : " + n + ".";
     }
+}
+
+// ---------------------------------------------------------------- tous les reglages (pages de Params.cpp)
+typedef std::pair<int, int> Id;
+static In original(Talk &t, const Id &k)
+{
+    switch (k.first) {
+    case Owner: return In().str(2, t.owner.d(2)).str(3, t.owner.d(3)).set(6, t.owner.u(6)).set(9, t.owner.u(9)); // le reste appartient a l'appareil
+    case Channel: return t.channel[k.second];
+    case Config: return t.config[k.second];
+    case Module: return t.module[k.second];
+    default: return t.texts[k.first == Ringtone];
+    }
+}
+static bool present(Talk &t, const Id &k)
+{
+    switch (k.first) {
+    case Owner: return !t.owner.f.empty();
+    case Channel: return t.channel.count(k.second);
+    case Config: return t.config.count(k.second);
+    case Module: return t.module.count(k.second);
+    default: return t.told[k.first == Ringtone];
+    }
+}
+static void put(In &m, const Change &c, size_t depth = 0)
+{
+    const int n = c.path[depth];
+    if (depth + 1 < c.path.size()) { In q(m.d(n)); put(q, c, depth + 1); m.msg(n, q); return; }
+    if (c.nth >= 0) { // champ repete : tout reecrire ; les vides partent a la fin, pour ne pas decaler les autres rangs
+        std::vector<std::string> l;
+        for (auto &x : m.f) if (x.n == n) l.push_back(x.d);
+        if ((int)l.size() <= c.nth) l.resize(c.nth + 1);
+        l[c.nth] = c.d;
+        m.drop(n);
+        for (auto &x : l) m.f.push_back(In::F{n, 0, x, 2});
+    } else if (c.wire == 2) m.str(n, c.d);
+    else if (c.wire == 5) { if (c.v) m.fix(n, (uint32_t)c.v); else m.drop(n); }
+    else m.set(n, c.v);
+}
+static std::string valueOf(const In &m, const Change &c, size_t depth = 0) // sous une forme comparable
+{
+    const int n = c.path[depth];
+    if (depth + 1 < c.path.size()) return valueOf(In(m.d(n)), c, depth + 1);
+    if (c.nth >= 0) { // une cle retiree decale les suivantes : la chercher partout
+        for (auto &x : m.f) if (x.n == n && x.d == c.d) return x.d;
+        int k = 0;
+        for (auto &x : m.f) if (x.n == n && k++ == c.nth) return x.d;
+        return "";
+    }
+    return c.wire == 2 ? m.d(n) : std::to_string(m.u(n));
+}
+static bool kept(const In &m, const Change &c, const std::string &before) // l'appareil a bien cette valeur
+{
+    if (c.nth < 0) return valueOf(m, c) == (c.wire == 2 ? c.d : std::to_string(c.v));
+    for (auto &x : m.f) if (x.n == c.path[0] && x.d == (c.d.empty() ? before : c.d)) return !c.d.empty(); // cle ajoutee, ou retiree
+    return c.d.empty();
+}
+static void take(Talk &t, Device &d)
+{
+    d = Device();
+    d.version = t.version.substr(0, t.version.rfind('.'));
+    int a = 0, b = 0, c = 0;
+    sscanf(t.version.c_str(), "%d.%d.%d", &a, &b, &c);
+    d.level = a * 10000 + b * 100 + c;
+    d.number = t.me;
+    d.hardware = (uint32_t)t.hw;
+    d.excluded = (uint32_t)t.about.u(12);
+    d.stops = t.about.u(3); d.wifi = t.about.u(4); d.bluetooth = t.about.u(5); d.ethernet = t.about.u(6);
+    std::vector<Id> all = {{Owner, 0}, {Canned, 0}, {Ringtone, 0}};
+    for (auto &x : t.channel) all.push_back({Channel, x.first});
+    for (auto &x : t.config) if (x.first < 9) all.push_back({Config, x.first});
+    for (auto &x : t.module) all.push_back({Module, x.first});
+    for (auto &k : all) {
+        if (!present(t, k)) continue;
+        In q = original(t, k);
+        const int secret = k == Id{Config, 4} || k == Id{Module, 1} ? 4 : k == Id{Config, 8} ? 2 : 0;
+        if (secret && !q.d(secret).empty()) q.str(secret, "*");
+        d.part[k] = q.bytes();
+    }
+}
+std::string deviceRead(Mesh &m, Device &d)
+{
+    std::lock_guard<std::mutex> l(one);
+    say("Liaison avec l'appareil");
+    Hold h(m);
+    if (!h.refused.empty()) return h.refused;
+    Talk t;
+    std::string a = m.address;
+    if (!reach(m, t, 30, a)) { m.log("reglages Meshtastic : appareil introuvable"); return gone(m); }
+    say("Lecture des réglages");
+    t.askTexts();
+    take(t, d);
+    m.address = a;
+    char s[90];
+    snprintf(s, sizeof(s), "reglages Meshtastic : appareil lu, version %s, %d parties, absents %x", d.version.c_str(), (int)d.part.size(), (unsigned)d.excluded);
+    m.log(s);
+    return "";
+}
+std::string deviceWrite(Mesh &m, uint32_t who, const std::vector<Change> &l, Device &d, std::vector<Lost> &lost)
+{
+    std::lock_guard<std::mutex> k(one);
+    say("Liaison avec l'appareil");
+    Hold h(m);
+    if (!h.refused.empty()) return h.refused;
+    std::string a = m.address;
+    bool keys = false; // cles refaites : l'appareil peut changer de numero
+    for (auto &c : l) keys |= c.kind == Config && c.number == 8 && c.path[0] == 2;
+    for (int turn = 1;; turn++) {
+        std::vector<std::string> before;
+        std::map<Id, bool> refused;
+        {
+            Talk t;
+            if (!reach(m, t, 60, a, who)) return turn > 1 ? sent("l'appareil") : gone(m);
+            if (t.locked()) return LOCKED;
+            say("Lecture des réglages");
+            t.askTexts();
+            std::map<Id, In> parts;
+            for (auto &c : l) {
+                const Id id = {c.kind, c.number};
+                if (!present(t, id)) return "L'appareil n'a pas donné tous ses réglages. Rien n'a été modifié, recommencez.";
+                if (!parts.count(id)) parts[id] = original(t, id);
+                before.push_back(valueOf(original(t, id), c));
+                put(parts[id], c);
+            }
+            for (auto &c : l) if (c.nth >= 0) { auto &f = parts[{c.kind, c.number}].f; for (size_t i = f.size(); i--;) if (f[i].n == c.path[0] && f[i].d.empty()) f.erase(f.begin() + i); }
+            // Sans sa cle privee, l'appareil s'en ferait une nouvelle
+            if (parts.count({Config, 8}) && t.config[8].has(1) && !t.config[8].has(2)) return "Cet appareil ne communique pas sa clé privée : sa sécurité se règle sur l'appareil lui-même. Rien n'a été modifié.";
+            t.admin(now(), 2);
+            t.admin(In().set(64, 1), 3);
+            int i = 0;
+            for (auto &p : parts) {
+                say("Écriture, " + std::to_string(++i) + " sur " + std::to_string(parts.size()));
+                const bool net = p.first == Id{Module, 1}; // Internet : l'appareil essaie d'abord ce serveur et ce compte
+                if (t.admin(p.first.first >= Canned ? In().put(p.first.first, 2, 0, p.second.d(1)) : In().msg(p.first.first, p.first.first == Owner || p.first.first == Channel ? p.second : In().msg(p.first.second, p.second)), net ? 20 : 3, true)) continue;
+                refused[p.first] = true;
+                m.log(("reglages Meshtastic : partie " + std::to_string(p.first.first) + "/" + std::to_string(p.first.second) + " refusee par l'appareil").c_str());
+            }
+            t.admin(In().set(65, 1), 5);
+        }
+        if (leave) return "";
+        if (!h.pc.empty()) h.tell(300); // le PC attend encore
+        say("Redémarrage de l'appareil");
+        nap(9000);
+        say("Vérification");
+        Talk t;
+        if (!reach(m, t, 90, a, keys ? 0 : who)) return sent("l'appareil");
+        who = t.me;
+        t.admin(now(), 2);
+        t.askTexts();
+        m.address = a;
+        lost.clear();
+        bool missed = false;
+        for (size_t i = 0; i < l.size(); i++) {
+            const Id id = {l[i].kind, l[i].number};
+            const In now = original(t, id);
+            const bool same = valueOf(now, l[i]) == before[i];
+            if (kept(now, l[i], before[i]) || (l[i].open && !same)) continue;
+            lost.push_back({(int)i, refused.count(id) > 0});
+            missed |= same && !refused.count(id); // rien n'a change : l'ordre s'est perdu ; sinon l'appareil a choisi une autre valeur
+        }
+        take(t, d);
+        char s[90];
+        snprintf(s, sizeof(s), "reglages Meshtastic : %d ecrits, relus, %d non gardes", (int)l.size(), (int)lost.size());
+        m.log(s);
+        if (!missed || turn == 2) return "";
+    }
+}
+std::string deviceOrder(Mesh &m, uint32_t who, int order, uint64_t v, bool restarts)
+{
+    std::lock_guard<std::mutex> l(one);
+    say("Liaison avec l'appareil");
+    Hold h(m);
+    if (!h.refused.empty()) return h.refused;
+    std::string a = m.address;
+    uint64_t refused = 0;
+    {
+        Talk t;
+        if (!reach(m, t, 30, a, who)) return gone(m);
+        if (t.locked()) return LOCKED;
+        say("Envoi de l'ordre");
+        const uint32_t id = t.order(In().put(order, 0, v, ""), true);
+        for (const uint32_t t0 = ticks(); ticks() - t0 < 6000 && !t.answers.count(id);) if (!t.pump()) break;
+        refused = t.refusal(id);
+        if (order == 25 && !refused) t.admin(In().set(97, 2), 3); // apres une restauration, Meshtastic ne redemarre de lui-meme qu'au bout d'un quart d'heure
+    }
+    char s[90];
+    snprintf(s, sizeof(s), "ordre %d envoye a l'appareil, reponse %u", order, (unsigned)refused);
+    m.log(s);
+    if (refused) return "L'appareil a refusé cet ordre.";
+    if (!restarts) return "";
+    say("Redémarrage de l'appareil");
+    nap(10000);
+    Talk t;
+    return leave || reach(m, t, 60, a, who) ? "" : "L'appareil ne répond pas encore. Il peut lui falloir une minute de plus.";
 }

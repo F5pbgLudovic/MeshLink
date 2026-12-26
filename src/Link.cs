@@ -1,4 +1,4 @@
-// MeshLink V1.00 - (c) 2026 F5PBG - GPL v3
+// MeshLink - (c) 2026 F5PBG - GPL v3
 // Dialogue avec un appareil Meshtastic par le port serie ou par le reseau (memes trames 0x94 0xC3 longueur).
 using System;
 using System.Collections.Generic;
@@ -166,6 +166,18 @@ namespace MeshLink
             }
             if (ask) throw new TimeoutException("L'appareil ne répond pas.");
             return null; // certaines versions ne confirment pas : le resultat est relu ensuite
+        }
+        /// <summary>Donne un ordre ; faux si l'appareil le refuse. Sans réponse, le résultat est relu ensuite.</summary>
+        public bool Order(PB m, int seconds)
+        {
+            uint id = SendData(Me, 6, m.Bytes(), true);
+            var end = DateTime.UtcNow.AddSeconds(seconds);
+            while (DateTime.UtcNow < end && !lost)
+            {
+                lock (gate) { PB d; if (answers.TryGetValue(id, out d)) return d.U(1) != 5 || d.M(2).U(3) < 32; }
+                wake.WaitOne(100);
+            }
+            return true;
         }
         /// <summary>Se presente aux autres stations (nom et cle publique) : necessaire aux messages prives.</summary>
         public void Announce()

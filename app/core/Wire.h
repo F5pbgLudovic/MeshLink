@@ -1,4 +1,4 @@
-// MeshLink V1.00 - (c) 2026 F5PBG - GPL v3
+// MeshLink - (c) 2026 F5PBG - GPL v3
 // Trames Meshtastic : protobuf reduit au necessaire, prise reseau ou port serie.
 #pragma once
 #include <chrono>
@@ -13,6 +13,9 @@
 #include <iphlpapi.h>
 #include <windows.h>
 #define closesock closesocket
+#ifndef SIO_TCP_SET_ACK_FREQUENCY
+#define SIO_TCP_SET_ACK_FREQUENCY _WSAIOW(IOC_VENDOR, 23)
+#endif
 std::string serialPort(void); // windows/main.cpp : port USB de l'ecran, vide si absent
 #else
 #include <arpa/inet.h>
@@ -94,6 +97,7 @@ struct In { // message lu : dernier exemplaire de chaque champ ; les champs inco
 // ---------------------------------------------------------------- prise reseau ou port serie
 struct Wire {
     SOCKET s = INVALID_SOCKET;
+    bool closed = false; // fermee proprement par l'autre bout, ce n'est pas une panne du reseau
 #ifdef _WIN32
     HANDLE h = INVALID_HANDLE_VALUE;
 #endif
@@ -110,6 +114,11 @@ struct Wire {
         if (err) { shut(); return false; }
         int one = 1;
         setsockopt(s, IPPROTO_TCP, TCP_NODELAY, (const char *)&one, sizeof(one));
+#ifdef _WIN32
+        // La passerelle attend chaque accuse de reception avant la trame suivante ; Windows les retarde de 200 ms : liste lue en 21 s au lieu de 2
+        DWORD each = 1, z = 0;
+        WSAIoctl(s, SIO_TCP_SET_ACK_FREQUENCY, &each, sizeof(each), nullptr, 0, &z, nullptr, nullptr);
+#endif
         return true;
     }
     static SOCKET begin(const std::string &a, int port) // connexion lancee, sans attendre
@@ -159,6 +168,11 @@ struct Wire {
         const int q = select((int)s + 1, &r, nullptr, nullptr, &t);
         if (q <= 0) return q;
         const int k = (int)recv(s, b, n, 0);
+#ifndef _WIN32
+        int one = 1;
+        setsockopt(s, IPPROTO_TCP, TCP_QUICKACK, &one, sizeof(one)); // meme raison ; a redemander a chaque lecture sous Android
+#endif
+        if (!k) closed = true;
         return k > 0 ? k : -1;
     }
     bool write(const std::string &d)
@@ -178,6 +192,16 @@ struct Wire {
         }
         return at == d.size();
     }
+    void finish(int ms) // l'autre bout lit tout, puis ferme lui-meme ; couper avant lui perdrait les derniers ordres
+    {
+#ifdef _WIN32
+        if (h != INVALID_HANDLE_VALUE) FlushFileBuffers(h);
+#endif
+        char b[2048];
+        const auto t0 = std::chrono::steady_clock::now();
+        while (s != INVALID_SOCKET && std::chrono::steady_clock::now() - t0 < std::chrono::milliseconds(ms)) if (read(b, sizeof(b)) < 0) break;
+        shut();
+    }
     void shut(void)
     {
         if (s != INVALID_SOCKET) closesock(s);
@@ -186,6 +210,13 @@ struct Wire {
         if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
         h = INVALID_HANDLE_VALUE;
 #endif
+    }
+    bool live(void) const
+    {
+#ifdef _WIN32
+        if (h != INVALID_HANDLE_VALUE) return true;
+#endif
+        return s != INVALID_SOCKET;
     }
     ~Wire() { shut(); }
 };
