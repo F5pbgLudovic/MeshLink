@@ -10,7 +10,7 @@ ZIG = [own] if os.path.exists(own) else [sys.executable, '-m', 'ziglang']
 OBJ = '_build/app/win'
 os.makedirs(OBJ, exist_ok=True); os.makedirs('dist', exist_ok=True)
 FLAGS = ['-target', 'x86_64-windows-gnu', '-O2', '-w', '-fno-sanitize=undefined', '-DLV_CONF_INCLUDE_SIMPLE', '-DUNICODE', '-D_WIN32_WINNT=0x0A00', '-Iapp/core', '-I' + LV, '-I' + LV + '/src', '-Ifirmware/radioface', '-DFONT_DIR="' + ROOT + '/app/core/fonts"']
-src = [x.replace('\\', '/') for x in glob.glob(LV + '/src/**/*.c', recursive=True) if 'nuttx' not in x] + [x.replace('\\', '/') for x in glob.glob('firmware/radioface/*.c') + glob.glob('app/core/*.c') + glob.glob('app/core/*.cpp') + ['firmware/radioface/RadioFace.cpp', 'app/windows/main.cpp', 'app/windows/Update.cpp']]
+src = [x.replace('\\', '/') for x in glob.glob(LV + '/src/**/*.c', recursive=True) if 'nuttx' not in x] + [x.replace('\\', '/') for x in glob.glob('firmware/radioface/*.c') + glob.glob('app/core/*.c') + glob.glob('app/core/*.cpp') + ['firmware/radioface/RadioFace.cpp', 'firmware/radioface/FacePages.cpp', 'firmware/radioface/FaceMore.cpp', 'app/windows/main.cpp', 'app/windows/Update.cpp']]
 newest = max(os.path.getmtime(x) for x in glob.glob('app/core/*.h') + glob.glob('app/windows/*.h') + glob.glob('firmware/radioface/*.h'))
 objs = []
 def one(s):

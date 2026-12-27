@@ -13,7 +13,7 @@ namespace MeshLink
 {
     public class MainForm : Form
     {
-        public const string Version = "1.02";
+        public const string Version = "1.03";
         const string GaulixPage = "https://gaulix.fr/docs-parametrage/";
         readonly bool demo; bool busy; Thread work;
         readonly Panel[] pages = new Panel[4]; readonly FlatKey[] nav = new FlatKey[4];
@@ -111,7 +111,7 @@ namespace MeshLink
             var w = new CardPanel { Bounds = new Rectangle(24, 376, 712, 116) }; p.Controls.Add(w);
             Lab(w, "Wi-Fi de l'écran, facultatif", 18, 10, 400, 26, Look.F(12, true), Look.Text);
             eSsid = Field(w, "Nom du réseau", 18, 40, 206); eWifi = Field(w, "Mot de passe Wi-Fi", 238, 40, 206, true);
-            Lab(w, "Pour les indices de propagation\net les DX. Le Bluetooth de l'écran\nest coupé quand le Wi-Fi marche.", 460, 40, 244, 60, Look.F(9), Look.Soft);
+            Lab(w, "Pour la météo, les indices, les DX\net l'ISS. Le Bluetooth de l'écran\nest coupé quand le Wi-Fi marche.", 460, 40, 244, 60, Look.F(9), Look.Soft);
             bApply = Key(p, "Régler les appareils", 24, 506, 712, true, Apply);
         }
         void PageCheck(Panel p)
@@ -188,7 +188,7 @@ namespace MeshLink
             Set(sState, ok ? (list.Count > 1 ? "Plusieurs ports possibles, choisissez celui de l'écran" : "Branché sur " + list[0]) : needDriver ? "Branché, mais il manque le pilote USB" : "Non branché", ok ? Look.Good : needDriver ? Look.Amber : Look.Soft);
             Set(gState, Lan.Is(g) ? "Reliée par Ethernet, adresse " + g : g != null ? "Branchée sur " + g : "Introuvable en USB et sur le réseau local", g != null ? Look.Good : Look.Soft);
             sInfo.Text = gInfo.Text = "";
-            if (demo) { sInfo.Text = "F0ABC, interface MeshLink 1.00"; gInfo.Text = "F0ABC, Meshtastic 2.6.11"; eCall.Box.Text = "F0ABC"; eShortS.Box.Text = "0ABC"; eShortG.Box.Text = "ABCG"; ePlace.Box.Text = "JN18eu"; }
+            if (demo) { sInfo.Text = "F0ABC, interface MeshLink 1.03"; gInfo.Text = "F0ABC, Meshtastic 2.6.11"; eCall.Box.Text = "F0ABC"; eShortS.Box.Text = "0ABC"; eShortG.Box.Text = "ABCG"; ePlace.Box.Text = "JN18eu"; }
             bDriver.Visible = needDriver; bInstall.Visible = !needDriver; bInstall.Text = !demo && Installer.ScreenLate ? "Mettre à jour l'interface de l'écran" : "Installer l'interface MeshLink"; bOpen.Enabled = Updater.HasPc; bInstall.Enabled = bRestore.Enabled = cBackup.Enabled = ok; bBeep.Enabled = plugged;
             bApply.Enabled = bCheck.Enabled = ok || g != null;
             if (g == null && !searched && !demo) Run("Recherche de la passerelle sur le réseau", () => Lan.Search() != null ? "Passerelle trouvée sur le réseau." : "Prêt."); // une fois : chaque recherche prend la place de l'application Meshtastic

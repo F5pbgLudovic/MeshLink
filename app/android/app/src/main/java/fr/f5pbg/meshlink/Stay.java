@@ -1,5 +1,5 @@
 // MeshLink Android - (c) 2026 F5PBG - GPL v3
-// Garde MeshLink en marche hors de l'ecran : liaison conservee si l'option est choisie, reveil qui sonne, rappel attendu.
+// Garde MeshLink en marche hors de l'ecran : liaison conservee si l'option est choisie, reveil ou minuteur qui sonne, rappel attendu.
 package fr.f5pbg.meshlink;
 
 import android.app.Notification;
@@ -33,10 +33,10 @@ public class Stay extends Service {
     };
     private void show(int s) {
         boolean ring = (s & 1) != 0 && Core.screen == null;
-        int k = ring ? 100 : s & 86;
+        int k = ring ? 100 + (s & 256) : s & 86;
         if (k == shown) return;
         shown = k;
-        String t = ring ? "Réveil" : (s & 64) != 0 ? "Réglage de l'appareil en cours" : (s & 2) != 0 ? "Réveil : rappel dans quelques minutes" : (s & 16) != 0 ? "Relié à l'appareil" : "Recherche de l'appareil";
+        String t = ring ? (s & 256) != 0 ? "Minuteur terminé" : "Réveil" : (s & 64) != 0 ? "Réglage de l'appareil en cours" : (s & 2) != 0 ? "Réveil : rappel dans quelques minutes" : (s & 16) != 0 ? "Relié à l'appareil" : "Recherche de l'appareil";
         Notification.Builder b = new Notification.Builder(this, ring ? Core.ALARM : Core.LINK).setSmallIcon(R.drawable.note).setColor(0xffffb03a).setContentTitle("MeshLink").setContentText(t).setContentIntent(Core.open()).setOngoing(true);
         if (ring) b.setCategory(Notification.CATEGORY_ALARM).setFullScreenIntent(Core.open(), true); // s'ouvre par-dessus l'ecran verrouille
         int id = ring ? 2 : 1;

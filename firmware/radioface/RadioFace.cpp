@@ -1,30 +1,9 @@
 // MeshLink - (c) 2026 F5PBG - GPL v3
-#include "RadioFace.h"
-#include "Weather.h"
-#include "RadioData.h"
-#include <math.h>
-#include <stdio.h>
-#include <string.h>
-#include <time.h>
+#include "FaceParts.h"
 
-LV_FONT_DECLARE(rf_font_18) LV_FONT_DECLARE(rf_font_21) LV_FONT_DECLARE(rf_font_25) LV_FONT_DECLARE(rf_font_35)
-LV_FONT_DECLARE(rf_font_150) LV_FONT_DECLARE(rf_icons_28)
-#define ICO &rf_icons_28
-#define F18 &rf_font_18
-#define F21 &rf_font_21
-#define F25 &rf_font_25
-#define F35 &rf_font_35
-
-static RadioFace *F = nullptr;
-static const uint32_t MAGIC = 0x4D4C3130; // "ML10"
-static const uint32_t BODY = 0x080c10, DEEP = 0x101418, KEY = 0x202428, CARD = 0x181c20, RULE = 0x283038, TXT = 0xf0f3f5, SOFT = 0x93a0a9;
-#define C(x) lv_color_hex(x)
-#define EXT ((int)lv_display_get_vertical_resolution(nullptr) - 480) // hauteur en plus sur un telephone, 0 sur l'ecran
-static const double RAD = 0.017453292519943295;
-
-// Codes d'action
-enum { A_VIEW = 0, A_READ = 100, A_STATION = 200, A_PHRASE = 600, A_CLOSE = 700, A_REPLY, A_CHAN, A_SEND, A_CLASSIC, A_BANNER, A_NIGHT = 790, A_WX = 800, A_AL = 820, A_BAND = 850, A_PLACE = 860, A_FIXED, A_GPS, A_ETH, A_APP = 900, A_OPT = 1000 }; // A_OPT + menu * 200 + ligne * 40 + choix
+RadioFace *rfFace = nullptr;
 enum { AL_ON = 2, AL_DAY = 3, AL_SOUND = 10, AL_SNOOZE = 14, AL_TRY = 17, AL_LATER, AL_STOP, AL_END };
+enum { TM_GO, TM_HOLD, TM_STOP, TM_SOUND, TM_AGAIN, TM_MORE, TM_PRE = 10, TM_END = 20 }; // TM_PRE : dix durees toutes pretes
 
 struct Line { const char *label; const char *choice[8]; uint8_t max; }; // max > 0 : cases a cocher
 struct Menu { const char *name; Line line[5]; };
@@ -51,40 +30,9 @@ static const uint8_t DEF[5][5] = {{0, 0, 0, 0, 0}, {0, 0, 0, 0, 0}, {0, 0, 1, 0,
 static const char *BANDS[4] = {"HF", "50 MHz", "144 MHz", "UHF"};
 // Nuit, niveaux 1 a 20 : retroeclairage sur 255 (jamais 0) et intensite du dessin
 static const uint8_t NL[20][2] = {{1, 20}, {1, 28}, {1, 36}, {1, 44}, {1, 52}, {1, 60}, {1, 68}, {1, 76}, {1, 84}, {1, 92}, {1, 110}, {2, 150}, {3, 200}, {5, 255}, {8, 255}, {13, 255}, {26, 255}, {40, 255}, {55, 255}, {77, 255}};
+static const char *SOUNDS[4] = {"Progressive", "Forte", "Morse", "Lumière seule"};
+static const uint8_t PRE[10] = {1, 3, 5, 10, 15, 20, 30, 45, 60, 120}; // minutes
 static const char *PHR[4] = {"Bonjour", "Bien reçu", "73", "QSL ?"};
-static const char *DAYS[7] = {"dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"};
-static const char *MONTHS[12] = {"janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"};
-
-static bool gmt(uint32_t t, struct tm *r)
-{
-    time_t x = t;
-#ifdef _WIN32
-    return gmtime_s(r, &x) == 0;
-#else
-    return gmtime_r(&x, r) != nullptr;
-#endif
-}
-static bool loc(uint32_t t, struct tm *r)
-{
-    time_t x = t;
-#ifdef _WIN32
-    return localtime_s(r, &x) == 0;
-#else
-    return localtime_r(&x, r) != nullptr;
-#endif
-}
-// Copie UTF-8 sans couper un caractere
-static void copy8(char *d, const char *s, size_t n)
-{
-    size_t l = strlen(s);
-    if (l >= n) {
-        l = n - 1;
-        while (l && ((uint8_t)s[l] & 0xC0) == 0x80) l--;
-    }
-    memmove(d, s, l);
-    d[l] = 0;
-}
-
 static_assert(sizeof(RadioFace::Settings) == 192, "les reglages deja enregistres ne seraient plus relus");
 void RadioFace::upgrade(Settings &c) // reglages d'avant le 26/12/2026
 {
@@ -114,6 +62,9 @@ RadioFace *RadioFace::create(Host *h)
     upgrade(F->cfg);
     if (!h->load("alarm", &F->al, sizeof(Alarms)) || F->al.magic != MAGIC)
         F->al = {MAGIC, {{0, 7, 0, 0x3E}, {0, 9, 0, 0x41}}, 1, 0}; // semaine 7 h, week-end 9 h, eteints
+    F->timerLoad();
+    F->guardLoad();
+    F->moreLoad();
     uint8_t dark = 0;
     F->off = h->load("off", &dark, 1) && dark == 1; // eteint avant une coupure : le rester
     F->scr = lv_obj_create(nullptr);
@@ -224,7 +175,7 @@ void RadioFace::message(uint32_t from, uint32_t to, uint8_t ch, uint32_t t, cons
     } else {
         reading = msgs - 1;
         alerting = true;
-        if (view != Read) before = view == Night ? Home : view;
+        if (view != Read) before = view == Night ? day() : view;
         show(Read);
     }
 }
@@ -278,10 +229,9 @@ lv_color_t RadioFace::tone(const Msg &m)
     }
     return C(us ? 0xffd23f : TXT);
 }
-bool RadioFace::isNight(void)
+bool RadioFace::isNight(uint32_t n)
 {
     struct tm t;
-    uint32_t n = host->now();
     if (!n || !loc(n, &t) || opt(3, 0, 4)) return false;
     int a = cfg.o[3][1] % 24, b = cfg.o[3][2] % 24, h = t.tm_hour;
     return a < b ? h >= a && h < b : a > b && (h >= a || h < b); // memes heures : pas de nuit
@@ -341,6 +291,16 @@ bool RadioFace::isDaylight(void)
     double h = ((n % 86400) / 240. + me->lon * 1e-7 - 180) * RAD; // a quelques minutes pres
     return sin(la) * sin(d) + cos(la) * cos(d) * cos(h) > -.0145;
 }
+void RadioFace::indices(const Solar &o) // hamqsl.com publie parfois un SFI a zero : garder le dernier connu, et prendre le reste
+{
+    if (o.k < 0 || o.k > 9 || (o.sfi <= 0 && o.a <= 0 && !o.k)) return; // illisible
+    const int was = solar.ok ? solar.sfi : 0;
+    solar = o;
+    solar.ok = true;
+    if (o.sfi <= 0) solar.sfi = was;
+    solarTick = lv_tick_get() | 1;
+    fresh = true;
+}
 void RadioFace::weather(const Wx &w)
 {
     if (w.server != cfg.o[1][4]) return; // serveur change entre-temps
@@ -377,23 +337,34 @@ void RadioFace::bell(char *o) // sonnerie dans les 24 heures : son heure, sinon 
     o[0] = 0;
     if (a && a - n <= 86400 && loc(a, &t)) sprintf(o, "%02d:%02d", t.tm_hour % 24, t.tm_min % 60);
 }
-void RadioFace::ring(void)
+void RadioFace::ring(bool timer)
 {
+    if (view != Ring) ringFrom = view;
+    ringTm = timer;
     ringStart = nextNote = lv_tick_get();
     note = 0;
     pending = -1;
     trying = alerting = false;
-    rings++;
+    if (!timer) rings++;
     lv_display_trigger_activity(nullptr);
     show(Ring);
 }
-void RadioFace::ringEnd(bool again)
+void RadioFace::ringEnd(bool again, uint32_t more) // again : reveil a repeter ; more : secondes d'un nouveau decompte
 {
     host->beep(0, 0, 0);
-    if (again) snoozeAt = host->now() + SNOOZE[al.snooze % 3] * 60;
-    else snoozeAt = rings = 0;
     lv_display_trigger_activity(nullptr);
-    show(Home);
+    if (!ringTm) {
+        if (again) snoozeAt = host->now() + SNOOZE[al.snooze % 3] * 60;
+        else snoozeAt = rings = 0;
+        show(day());
+        return;
+    }
+    ringTm = false;
+    if (more) timerGo(more);
+    else timerState(T_OFF);
+    // Le minuteur ne fait pas perdre la page ou l'on etait
+    if (ringFrom == Classic) host->classic(false);
+    show(ringFrom != Home && ringFrom != Night && ringFrom != Read && ringFrom != Timer ? ringFrom : more ? Timer : day());
 }
 // Son en cours. t = temps ecoule ; donne la duree du bip et du silence qui suit
 static void sound(int kind, uint32_t t, int k, const char *call, uint16_t &on, uint16_t &off, uint8_t &duty)
@@ -428,10 +399,17 @@ static void sound(int kind, uint32_t t, int k, const char *call, uint16_t &on, u
 void RadioFace::ringLoop(uint32_t ms)
 {
     if (view != Ring && !trying) return;
-    uint32_t t = ms - ringStart;
-    if (trying && t > 6000) { trying = false; host->beep(0, 0, 0); return; }
-    if (view == Ring && t > 300000) { ringEnd(rings < 4); return; } // personne : reessaie 3 fois
-    const int kind = al.sound == 3 && off ? 0 : al.sound; // ecran eteint : la lumiere seule ne reveillerait personne
+    const uint32_t t = (int32_t)(ms - ringStart) < 0 ? 0 : ms - ringStart; // l'appui vient d'etre traite : ringStart peut etre juste apres ms
+    const bool timer = view == Ring ? ringTm : view == Timer;
+    if (trying && t > (timer ? 2000u : 6000u)) { trying = false; host->beep(0, 0, 0); return; }
+    if (view == Ring && t > 300000) { // personne : le reveil reessaie 3 fois, le minuteur reste marque « fini »
+        if (!timer) { ringEnd(rings < 4); return; }
+        ringTm = false;
+        host->beep(0, 0, 0);
+        show(day());
+        return;
+    }
+    const int want = timer ? tim.sound : al.sound, kind = want == 3 && off ? 0 : want & 3; // ecran eteint : la lumiere seule ne reveillerait personne
     if (kind == 3 || (int32_t)(ms - nextNote) < 0) return;
     uint16_t on, off;
     uint8_t duty;
@@ -439,12 +417,86 @@ void RadioFace::ringLoop(uint32_t ms)
     Node *me = find(own);
     if (me && me->ln[0]) copy8(call, me->ln, sizeof(call));
     call[strcspn(call, " -/_")] = 0;
-    sound(kind, trying ? t * 10 : t, note++, call, on, off, duty);
+    sound(kind, (trying ? t * 10 : t) + (timer ? 20000 : 0), note++, call, on, off, duty); // minuteur : jamais les bips presque inaudibles du debut
     host->beep(on, 2700, duty);
     nextNote += on + off;
     if ((int32_t)(ms - nextNote) > 500) nextNote = ms; // retard : ne pas rattraper
 }
 
+// ---------------------------------------------------------------- minuteur
+static const int32_t TMIN = 60, TMAX = 86400; // de 1 min a 24 h
+static const int STEP[4] = {-60, 60, -3600, 3600}; // les quatre touches de la page
+uint32_t RadioFace::nextRing(void)
+{
+    const uint32_t a = nextAlarm(), e = tim.state == T_RUN ? tim.end : 0;
+    return e && (!a || e < a) ? e : a;
+}
+void RadioFace::timerLoad(void)
+{
+    if (!host->load("timer", &tim, sizeof(tim)) || tim.magic != MAGIC || !tim.secs || tim.secs > (uint32_t)TMAX) tim = {MAGIC, 300, 300, 0, 0, T_OFF, 1};
+    tim.secs = (tim.secs + 59) / 60 * 60; // toujours des minutes entieres
+    if (tim.state == T_RUN && !tim.end) tim.state = T_OFF; // lance sans heure : impossible a reprendre
+    tmWait = tim.state == T_RUN;
+    tmLeft = tim.state == T_PAUSE ? tim.left : 0;
+    tmTick = lv_tick_get();
+}
+void RadioFace::timerState(int st)
+{
+    static const char *T[4] = {"arrete", "en marche", "en pause", "fini"};
+    const uint32_t n = host->now();
+    char s[60];
+    tmWait = false;
+    tim.state = st;
+    if (st == T_OFF) tmLeft = 0;
+    if (st == T_RUN) { tmTick = lv_tick_get(); tim.end = n ? n + timerLeft() : 0; }
+    else if (st != T_DONE) tim.end = 0;
+    tim.left = st == T_PAUSE ? tmLeft : 0;
+    tmSave = 0;
+    host->save("timer", &tim, sizeof(tim));
+    snprintf(s, sizeof(s), "minuteur %s, %u s sur %u", T[st & 3], (unsigned)timerLeft(), (unsigned)tim.total);
+    host->note(s);
+}
+void RadioFace::timerGo(uint32_t s)
+{
+    tim.total = s;
+    tmLeft = s * 1000;
+    timerState(T_RUN);
+}
+bool RadioFace::timerCan(int s) const // en route, il doit rester au moins 5 s
+{
+    const bool run = timerRuns();
+    const int32_t v = (int32_t)(run ? timerLeft() : tim.secs) + s;
+    return v >= (run ? 5 : TMIN) && v <= TMAX;
+}
+void RadioFace::timerAdd(int s) // change la duree choisie, ou le decompte en cours
+{
+    if (!timerCan(s)) return;
+    if (timerRuns()) {
+        tmLeft += s * 1000;
+        tim.total += s;
+        if (tim.end) tim.end += s;
+        if (tim.state == T_PAUSE) tim.left = tmLeft;
+    } else tim.secs += s;
+    tmSave = lv_tick_get() | 1;
+}
+// Chaque seconde. Sur l'ecran, le decompte ne depend pas de l'heure, qui peut etre inconnue ou corrigee en route ;
+// un telephone ou un PC en veille, lui, arrete de compter : la, c'est l'heure qui est bonne
+void RadioFace::timerSec(uint32_t n)
+{
+    if (!n) return;
+    const int32_t wall = (int32_t)(tim.end - n), d = wall - (int32_t)timerLeft();
+    if (tmWait) { // redemarrage pendant le decompte
+        if (wall > TMAX) { timerState(T_OFF); return; }
+        if (wall < -300) { timerState(wall > -7200 ? T_DONE : T_OFF); return; }
+        tmWait = false;
+        tmTick = lv_tick_get();
+        tmLeft = wall > 0 ? wall * 1000 : 0;
+        host->note("minuteur repris apres un redemarrage");
+    } else if (tim.state == T_RUN) {
+        if (tim.end && d < -2 && host->app()) tmLeft = wall > 0 ? wall * 1000 : 0;
+        else if (!tim.end || d < -2 || d > 2) { tim.end = n + timerLeft(); host->save("timer", &tim, sizeof(tim)); }
+    } else if (tim.state == T_DONE && !ringTm && wall < -7200) timerState(T_OFF); // vieux de deux heures : ne plus l'afficher
+}
 // ---------------------------------------------------------------- briques graphiques
 lv_obj_t *RadioFace::box(lv_obj_t *p, int x, int y, int w, int h, uint32_t col, int r)
 {
@@ -486,7 +538,14 @@ lv_obj_t *RadioFace::key(lv_obj_t *p, int x, int y, int w, int h, const char *s,
     lv_obj_center(l);
     return o;
 }
-lv_obj_t *RadioFace::title(const char *t, View back)
+void RadioFace::lit(lv_obj_t *k, bool on)
+{
+    if (!k) return;
+    lv_obj_set_style_bg_color(k, on ? lum() : C(KEY), 0);
+    lv_obj_set_style_bg_color(k, C(on ? 0xffffff : 0x36414a), LV_STATE_PRESSED);
+    lv_obj_set_style_text_color(lv_obj_get_child(k, 0), C(on ? 0x171412 : TXT), 0);
+}
+lv_obj_t *RadioFace::title(const char *t, int back)
 {
     key(scr, 12, 6, 58, 44, "\uE072", A_VIEW + back, ICO);
     return text(scr, 84, 13, 250, F25, C(TXT), t);
@@ -534,6 +593,24 @@ void RadioFace::onPlace(lv_event_t *e)
     const int n = N[i / 2];
     F->place[i] = b + (F->place[i] - b + (k & 1 ? 1 : n - 1)) % n;
     F->placeTexts();
+}
+void RadioFace::onTimer(lv_event_t *e) // un pas par appui, meme lent ; puis, en gardant le doigt, de 5 min en 5 min, ou une heure a la fois, moins vite
+{
+    static int held;
+    const lv_event_code_t c = lv_event_get_code(e);
+    const int k = (int)(intptr_t)lv_event_get_user_data(e), old = (int)F->tim.secs;
+    const bool rep = c == LV_EVENT_LONG_PRESSED_REPEAT, set = !F->timerRuns();
+    held = rep ? held + 1 : 0;
+    if (rep && (held < 3 || (k > 1 && held % 3))) return;
+    int s = STEP[k];
+    if (rep && set && k < 2) s = k ? 300 - old % 300 : old > 300 ? -((old - 1) % 300 + 1) : old > 60 ? -60 : 0;
+    F->timerAdd(s);
+    if (c == LV_EVENT_SHORT_CLICKED && F->tmSave) { F->tmSave = 0; F->host->save("timer", &F->tim, sizeof(F->tim)); } // en gardant le doigt : une seule fois, a la fin
+    for (int i = 0; i < 10 && set; i++) {
+        const bool on = F->tim.secs == PRE[i] * 60u;
+        if (on || (uint32_t)old == PRE[i] * 60u) F->lit(F->preset[i], on);
+    }
+    F->timerTexts();
 }
 void RadioFace::onHold(lv_event_t *e)
 {
@@ -587,7 +664,8 @@ void RadioFace::drawDigits(lv_event_t *e)
     float h = lv_area_get_height(&a) - 2, w = h * .5f, t = h * .092f, gap = h * .15f, g = 1.5f, x = a.x1 + t / 2, y0 = a.y1 + t / 2 + 1, y2 = a.y2 - t / 2, ym = (y0 + y2) / 2;
     lv_color_t c = lv_obj_get_style_text_color(o, LV_PART_MAIN);
     w -= t;
-    for (const char *p = F->clockText; *p; p++) {
+    const char *s = (const char *)lv_obj_get_user_data(o); // vide : l'heure
+    for (const char *p = s ? s : F->clockText; *p; p++) {
         if (*p == ':') {
             lv_draw_rect_dsc_t r;
             lv_draw_rect_dsc_init(&r);
@@ -616,6 +694,21 @@ void RadioFace::drawDigits(lv_event_t *e)
             }
         }
         x += w + t + gap;
+    }
+}
+void RadioFace::drawTicks(lv_event_t *e) // temps restant : 54 traits, rouges dans le dernier dixieme
+{
+    lv_layer_t *l = lv_event_get_layer(e);
+    lv_area_t a;
+    lv_obj_get_coords((lv_obj_t *)lv_event_get_target(e), &a);
+    const float f = F->timerRuns() ? F->tmLeft / (F->tim.total * 1000.f) : 1;
+    lv_draw_rect_dsc_t r;
+    lv_draw_rect_dsc_init(&r);
+    r.radius = 2;
+    for (int i = 0; i < 54; i++) {
+        const lv_area_t b = {a.x1 + i * 8, a.y1, a.x1 + i * 8 + 3, a.y2};
+        r.bg_color = i >= f * 54 ? C(0x303840) : F->timerRuns() && F->tim.state == T_PAUSE ? C(SOFT) : f < .1f ? C(0xff6a4d) : F->lum();
+        lv_draw_rect(l, &r, &b);
     }
 }
 static int digitsWidth(int h) { return (int)(4 * (h - 2) * .5f + 4 * (h - 2) * .15f + (h - 2) * .09f) + 2; }
@@ -807,78 +900,6 @@ void RadioFace::drawMeter(lv_event_t *e)
     }
 }
 
-// Soleil, lune ou nuage, dessine dans 60 x 50 points sur le fond de l'afficheur
-void RadioFace::drawWeather(lv_event_t *e)
-{
-    lv_layer_t *l = lv_event_get_layer(e);
-    lv_area_t a;
-    lv_obj_get_coords((lv_obj_t *)lv_event_get_target(e), &a);
-    const int X = a.x1, Y = a.y1, k = F->wx.kind;
-    const bool day = F->isDaylight();
-    lv_draw_rect_dsc_t r;
-    lv_draw_rect_dsc_init(&r);
-    r.radius = LV_RADIUS_CIRCLE;
-    auto oval = [&](int x1, int y1, int x2, int y2, uint32_t c) {
-        lv_area_t b = {X + x1, Y + y1, X + x2, Y + y2};
-        r.bg_color = C(c);
-        lv_draw_rect(l, &r, &b);
-    };
-    auto line = [&](float x1, float y1, float x2, float y2, int w, uint32_t c) {
-        lv_draw_line_dsc_t d;
-        lv_draw_line_dsc_init(&d);
-        d.width = w;
-        d.round_start = d.round_end = 1;
-        d.color = C(c);
-        d.p1.x = X + x1; d.p1.y = Y + y1; d.p2.x = X + x2; d.p2.y = Y + y2;
-        lv_draw_line(l, &d);
-    };
-    auto star = [&](int x, int y, int q) { // astre du moment, de rayon q
-        if (!day) {
-            oval(x - q - 2, y - q - 2, x + q + 2, y + q + 2, 0xf3e3a8);
-            oval(x - q - q * 3 / 4, y - q - 5, x + q - q * 3 / 4, y + q - 5, DEEP);
-            return;
-        }
-        oval(x - q, y - q, x + q, y + q, 0xffc53a);
-        for (int i = 0; i < 8; i++) {
-            float n = i * 45 * (float)RAD, s = sinf(n), c = cosf(n);
-            line(x + (q + 5) * s, y + (q + 5) * c, x + (q + 9) * s, y + (q + 9) * c, 3, 0xffc53a);
-        }
-    };
-    auto cloud = [&](int y, uint32_t c) {
-        for (int i = k == WX_PARTLY ? 1 : 0; i >= 0; i--) { // lisere sombre devant le soleil
-            int g = i * 3;
-            uint32_t z = i ? DEEP : c;
-            oval(4 - g, y + 13 - g, 27 + g, y + 32 + g, z);
-            oval(14 - g, y - g, 39 + g, y + 25 + g, z);
-            oval(31 - g, y + 9 - g, 54 + g, y + 32 + g, z);
-            oval(8 - g, y + 17 - g, 50 + g, y + 32 + g, z);
-        }
-    };
-    static const uint32_t WHITE = 0xe4eaee, GREY = 0xa9b6bf;
-    switch (k) {
-    case WX_CLEAR: star(29, 25, 12); break;
-    case WX_PARTLY: day ? star(40, 17, 9) : star(39, 15, 11); cloud(16, WHITE); break;
-    case WX_CLOUD: cloud(9, WHITE); break;
-    case WX_FOG:
-        cloud(0, GREY);
-        line(8, 39, 50, 39, 3, SOFT);
-        line(14, 46, 44, 46, 3, SOFT);
-        break;
-    default:
-        cloud(0, GREY);
-        if (k == WX_STORM) {
-            line(32, 30, 25, 39, 4, 0xffc53a);
-            line(25, 39, 33, 39, 4, 0xffc53a);
-            line(33, 39, 27, 47, 4, 0xffc53a);
-        } else
-            for (int i = 0; i < 3; i++) {
-                int x = 16 + i * 13;
-                if (k == WX_RAIN) line(x + 2, 38, x - 1, 46, 3, 0x5cb8f2);
-                else oval(x - 2, 38 + (i & 1) * 4, x + 3, 43 + (i & 1) * 4, 0xffffff);
-            }
-    }
-}
-
 // Sigle Wi-Fi : un point et trois arcs selon le niveau ; barre s'il n'est pas connecte
 void RadioFace::drawWifi(lv_event_t *e)
 {
@@ -926,10 +947,6 @@ void RadioFace::drawWifi(lv_event_t *e)
 }
 
 // ---------------------------------------------------------------- ecrans
-static void setText(lv_obj_t *o, const char *s)
-{
-    if (o && strcmp(lv_label_get_text(o), s)) lv_label_set_text(o, s);
-}
 void RadioFace::clockTexts(void)
 {
     struct tm t;
@@ -949,7 +966,7 @@ void RadioFace::infoText(int k, char *a, char *v)
     case 0: strcpy(a, "UTC"); if (n && gmt(n, &t)) sprintf(v, "%02d:%02d", t.tm_hour, t.tm_min); else strcpy(v, "–"); break;
     case 1: strcpy(a, "Locator"); locator(v); break;
     case 2: strcpy(a, "Soleil"); sun(x, y); if (x[0] >= '0' && x[0] <= '9') sprintf(v, "%s – %s", x, y); else strcpy(v, "–"); break;
-    case 3: strcpy(a, "SFI / K"); if (solar.ok) sprintf(v, "%d / %d", solar.sfi, solar.k); else strcpy(v, host->wifiState() ? "attente" : host->app() ? "coupés" : "Wi-Fi coupé"); break;
+    case 3: strcpy(a, "SFI / K"); if (solar.ok && solar.sfi <= 0) sprintf(v, "– / %d", solar.k); else if (solar.ok) sprintf(v, "%d / %d", solar.sfi, solar.k); else strcpy(v, host->wifiState() ? "attente" : host->app() ? "coupés" : "Wi-Fi coupé"); break;
     default: {
         int c = 0;
         for (int i = 0; i < nodes; i++) c += node[i].num != own && n && node[i].heard && n - node[i].heard < 7200;
@@ -959,6 +976,12 @@ void RadioFace::infoText(int k, char *a, char *v)
     }
 }
 static const uint32_t HUE[4] = {0x7be08a, 0xff8a1f, 0xffe03a, 0xff4d3d}; // choix de l'utilisateur : calme vert, C orange, M jaune, X rouge
+void RadioFace::timerRow(lv_obj_t *p, int x, int y, int w, lv_color_t c) // temps restant, sur l'accueil et la nuit
+{
+    text(p, x, y, 30, ICO, c, tim.state == T_PAUSE ? "\uE132" : "\uE1E0");
+    lLeft = text(p, x + 34, y + 2, w - 34, F21, c, "");
+    timerTexts();
+}
 void RadioFace::bHome(void)
 {
     // En haut : nom et cloche a gauche, indices solaires au centre, Wi-Fi a droite
@@ -1000,12 +1023,26 @@ void RadioFace::bHome(void)
         lSec = text(d, 367, 97, 60, F35, lum(), "");
     }
     if (wxBuilt) {
-        int x = opt(0, 3, 1) ? 377 : 371;
-        lv_obj_add_event_cb(box(d, x, 12, 60, 50, DEEP, 0), drawWeather, LV_EVENT_DRAW_MAIN, nullptr);
-        lTemp = text(d, x - 10, 66, 78, F21, lum(), "", LV_TEXT_ALIGN_CENTER);
+        lv_obj_t *p = box(d, opt(0, 3, 1) ? 367 : 361, 4, 78, 92, DEEP, 0);
+        lv_obj_set_style_bg_opa(p, 0, 0);
+        if (gd.pages & 2) { // toucher le temps qu'il fait : les previsions
+            lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);
+            lv_obj_add_event_cb(p, onClick, LV_EVENT_CLICKED, (void *)(intptr_t)(A_VIEW + Forecasts));
+        }
+        lv_obj_add_event_cb(box(p, 10, 8, 60, 50, DEEP, 0), drawWeather, LV_EVENT_DRAW_MAIN, nullptr);
+        lTemp = text(p, 0, 62, 78, F21, lum(), "", LV_TEXT_ALIGN_CENTER);
     }
-    lDate = text(d, 16, 155, 340, F21, lum(), "");
-    lZone = text(d, 356, 155, 78, F21, lum(), opt(0, 2, 1) ? "UTC" : "Locale", LV_TEXT_ALIGN_RIGHT);
+    tmBuilt = timerLook();
+    const int st = tmBuilt & 3, pw = st == T_DONE ? 148 : tmBuilt & 8 ? 144 : tmBuilt & 4 ? 130 : 110;
+    lDate = text(d, 16, 155, tmBuilt ? 424 - pw : 340, F21, lum(), "");
+    if (tmBuilt) { // minuteur en route : temps restant a la place du mot « Locale »
+        lv_obj_t *p = box(d, 446 - pw, 145, pw, 40, KEY, 20);
+        lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_style_bg_color(p, C(0x36414a), LV_STATE_PRESSED);
+        lv_obj_add_event_cb(p, onClick, LV_EVENT_CLICKED, (void *)(intptr_t)(A_VIEW + Timer));
+        timerRow(p, 10, 6, pw - 12, st == T_DONE ? C(0xff6a4d) : st == T_PAUSE ? C(SOFT) : lum());
+    } else lZone = text(d, 356, 155, 78, F21, lum(), opt(0, 2, 1) ? "UTC" : "Locale", LV_TEXT_ALIGN_RIGHT);
+    dots(d, 185);
     meter = box(scr, 12, 248, 238, 142, cfg.o[1][2] == 1 ? 0xf1e8cf : DEEP, 14);
     lv_obj_add_event_cb(meter, drawMeter, LV_EVENT_DRAW_MAIN, nullptr);
     int n = 0;
@@ -1038,6 +1075,7 @@ void RadioFace::bNight(void)
 {
     lv_obj_set_style_bg_color(scr, C(0), 0);
     lv_obj_add_flag(scr, LV_OBJ_FLAG_CLICKABLE);
+    tmBuilt = timerLook();
     if (opt(3, 0, 3)) return; // ecran eteint
     lv_color_t c = opt(3, 0, 1) ? C(0xff3b26) : opt(3, 0, 2) ? C(0x3f86ff) : lum();
     c = faint(c);
@@ -1051,12 +1089,14 @@ void RadioFace::bNight(void)
         digits = text(scr, 40, 120 + EXT / 2, 400, &rf_font_150, c, "", LV_TEXT_ALIGN_CENTER);
         lv_label_set_long_mode(digits, LV_LABEL_LONG_CLIP);
     }
+    lWarn = text(scr, 20, 70 + EXT / 2, 440, F21, c, "", LV_TEXT_ALIGN_CENTER);
     info[3] = text(scr, 40, 310 + EXT / 2, 400, F25, c, "", LV_TEXT_ALIGN_CENTER);
     bell(bellText);
     if (bellText[0]) {
         text(scr, 192, 360 + EXT / 2, 30, ICO, c, "\uE05D");
         text(scr, 226, 363 + EXT / 2, 80, F21, c, bellText);
     }
+    if (tmBuilt) timerRow(scr, 192, (bellText[0] ? 402 : 362) + EXT / 2, 170, c);
 }
 static void hhmm(uint32_t t, char *o)
 {
@@ -1230,7 +1270,9 @@ void RadioFace::back(void)
     if (view == Ring || view == Home || pending >= 0) return;
     if (view == Read) pending = A_CLOSE;
     else if (view == Device) pending = DEVICE + 1;
-    else pending = A_VIEW + (view == Place || view == Weather ? Set5 : Home);
+    else if (view == Forecasts && fcDay >= 0) pending = A_DAY + 9; // d'abord les quatre jours
+    else if (view == Warn) pending = A_SEEN;
+    else pending = A_VIEW + (view == Place || view == Weather ? Set5 : view == Guards ? guardFrom : view == IssSet ? issFrom : view == ContestSet ? Contests : Home);
 }
 void RadioFace::bWrite(void)
 {
@@ -1314,12 +1356,12 @@ void RadioFace::bRadio(void)
             }
         } else if (k == 2) { // deux fois cinq lignes dans une fenetre de cinq : les anciennes descendent sans rien redessiner d'autre
             mover = box(box(c, 14, 31, 428, 135, CARD, 0), 0, 0, 428, 270, CARD, 0);
-            shownN = dxCount;
+            shownN = dxFive();
             memcpy(shown, dx, sizeof(shown));
             for (int i = 0; i < 10; i++) {
                 snprintf(s, sizeof(s), "%s MHz", dx[i % 5].freq);
-                dxRow[i][0] = text(mover, 0, i * 27, 180, F21, C(TXT), i < dxCount ? s : "");
-                dxRow[i][1] = text(mover, 186, i * 27, 242, F21, lum(), i < dxCount ? dx[i].call : "", LV_TEXT_ALIGN_RIGHT);
+                dxRow[i][0] = text(mover, 0, i * 27, 180, F21, C(TXT), i < shownN ? s : "");
+                dxRow[i][1] = text(mover, 186, i * 27, 242, F21, lum(), i < shownN ? dx[i].call : "", LV_TEXT_ALIGN_RIGHT);
             }
         } else
             for (int i = 0; i < 5; i++) {
@@ -1349,7 +1391,6 @@ void RadioFace::bRadio(void)
     snprintf(s, sizeof(s), "Coucher %s", b);
     text(c, 282, 8, 160, F21, C(TXT), s, LV_TEXT_ALIGN_RIGHT);
 }
-static const uint32_t GOOD = 0x7be08a, FAIR = 0xffc53a, BAD = 0xff6a4d;
 void RadioFace::stormText(char *s, uint32_t &col)
 {
     static const char *N[6] = {"", "mineure", "modérée", "forte", "sévère", "extrême"};
@@ -1378,7 +1419,8 @@ void RadioFace::radioTexts(void)
         static const char *B[4] = {"80-40 m", "30-20 m", "17-15 m", "12-10 m"}, *Q[4] = {"–", "faible", "moyen", "bon"};
         const bool night = !isDaylight();
         for (int i = 0; i < 4; i++) {
-            sprintf(s, "%d", V[i]);
+            if (!i && V[0] <= 0) strcpy(s, "–"); // SFI pas encore connu
+            else sprintf(s, "%d", V[i]);
             setText(info[i], s);
             int q = solar.cond[night][i] & 3;
             sprintf(s, "%.5s %s", B[i], Q[q]);
@@ -1396,8 +1438,8 @@ void RadioFace::radioTexts(void)
 void RadioFace::radioFresh(void)
 {
     const bool wantS = cfg.o[4][1] & 1 && solar.ok, wantD = cfg.o[4][1] & 4 && dxCount;
-    if (wantS != (info[0] != nullptr) || wantD != (mover != nullptr) || (cfg.o[4][1] & 4 && !dxCount) || (mover && (dxCount != 5 || shownN != 5))) {
-        if (!(mover && dxCount == shownN && !memcmp(dx, shown, sizeof(shown)))) { build(); return; }
+    if (wantS != (info[0] != nullptr) || wantD != (mover != nullptr) || (cfg.o[4][1] & 4 && !dxCount) || (mover && (dxFive() != 5 || shownN != 5))) {
+        if (!(mover && dxFive() == shownN && !memcmp(dx, shown, sizeof(shown)))) { build(); return; }
     }
     radioTexts();
     if (!mover) return;
@@ -1450,7 +1492,7 @@ void RadioFace::bHelp(void)
             strcpy(s, on ? flare.cls : "en attente");
             if (on) col = HUE[flare.rank & 3];
         } else if (i == 4) stormText(s, col);
-        else if (!solar.ok) strcpy(s, "en attente");
+        else if (!solar.ok || (!i && V[0] <= 0)) strcpy(s, "en attente");
         else {
             int q = V[i] < L[i][0] ? 0 : V[i] < L[i][1] ? 1 : 2;
             snprintf(s, sizeof(s), "%d, %s", V[i], W[i][q]);
@@ -1466,8 +1508,9 @@ void RadioFace::bAlarm(void)
 {
     title("Réveil");
     auto &a = al.a[alTab];
-    for (int i = 0; i < 2; i++) key(scr, 184 + i * 62, 6, 56, 44, i ? "2" : "1", A_AL + i, F21, i == alTab);
-    key(scr, 322, 6, 146, 44, a.on ? "Activé" : "Désactivé", A_AL + AL_ON, F21, a.on);
+    for (int i = 0; i < 2; i++) key(scr, 170 + i * 54, 6, 48, 44, i ? "2" : "1", A_AL + i, F21, i == alTab);
+    key(scr, 278, 6, 122, 44, a.on ? "Activé" : "Désactivé", A_AL + AL_ON, F21, a.on);
+    key(scr, 406, 6, 62, 44, "\uE1E0", A_VIEW + Timer, ICO);
     lv_obj_t *d = box(scr, 12, 58, 456, 180, DEEP, 14);
     lv_obj_set_style_border_width(d, 1, 0);
     lv_obj_set_style_border_color(d, C(RULE), 0);
@@ -1484,21 +1527,152 @@ void RadioFace::bAlarm(void)
     static const char *J[7] = {"L", "M", "M", "J", "V", "S", "D"};
     for (int i = 0; i < 7; i++) key(scr, 12 + i * 66, 246, 60, 42, J[i], A_AL + AL_DAY + (i + 1) % 7, F21, a.days >> ((i + 1) % 7) & 1);
     lDate = text(scr, 14, 296, 452, F21, lum(), "");
-    static const char *S[4] = {"Progressive", "Forte", "Morse", "Lumière seule"}, *R[3] = {"5 min", "10 min", "15 min"};
+    static const char *R[3] = {"5 min", "10 min", "15 min"};
     text(scr, 14, 326, 200, F18, C(SOFT), "Sonnerie");
     text(scr, 14, 398, 200, F18, C(SOFT), "Répéter après");
     for (int r = 0; r < 2; r++)
         for (int i = 0, x = 14; i < (r ? 3 : 4); i++) {
             lv_point_t z;
-            const char *s = r ? R[i] : S[i];
+            const char *s = r ? R[i] : SOUNDS[i];
             lv_text_get_size(&z, s, F18, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
             key(scr, x, 350 + r * 72, z.x + 24, 39, s, A_AL + (r ? AL_SNOOZE : AL_SOUND) + i, F18, (r ? al.snooze : al.sound) == i);
             x += z.x + 30;
         }
     key(scr, 336, 414, 132, 47, trying ? "Silence" : "Essayer", A_AL + AL_TRY, F21);
 }
+static void spell(uint32_t s, char *o) // 5 min, 3 min 20 s, 1 h 30
+{
+    const unsigned h = s / 3600, m = s / 60 % 60, x = s % 60;
+    if (h) sprintf(o, m ? "%u h %02u" : "%u h", h, m);
+    else if (m) sprintf(o, x ? "%u min %02u s" : "%u min", m, x);
+    else sprintf(o, "%u s", x);
+}
+void RadioFace::bTimer(void)
+{
+    const bool on = timerRuns();
+    const int H = (on ? 240 : 176) + EXT, y = 58 + H + 10; // en route, l'afficheur prend la place des durees
+    const bool tall = H >= 240;
+    const int low = H - (tall ? 48 : 32), gap = tall ? 131 : 122, top = (low - gap - (tall ? 18 : 12)) / 2 - 1; // chiffres et traits au milieu, textes en bas
+    char s[16];
+    title("Minuteur");
+    lNow = text(scr, 200, 13, 96, F25, C(SOFT), "", LV_TEXT_ALIGN_CENTER);
+    lv_obj_t *k = key(scr, 302, 6, 166, 44, SOUNDS[tim.sound & 3], A_TIM + TM_SOUND, F18); // chaque appui passe a la sonnerie suivante
+    lv_obj_align(lv_obj_get_child(k, 0), LV_ALIGN_LEFT_MID, 46, 0);
+    text(k, 10, 8, 30, ICO, lum(), "\uE05D");
+    lv_obj_t *d = box(scr, 12, 58, 456, H, DEEP, 14);
+    lv_obj_set_style_border_width(d, 1, 0);
+    lv_obj_set_style_border_color(d, C(RULE), 0);
+    const lv_color_t c = on && tim.state == T_PAUSE ? C(SOFT) : lum();
+    tmBig = 2; // a placer
+    if (opt(0, 3, 1)) {
+        const int h = tall ? 136 : 112;
+        digits = box(d, 0, top + (tall ? -12 : 2), digitsWidth(h), h, DEEP, 0);
+        lv_obj_set_style_text_color(digits, c, 0);
+        lv_obj_set_user_data(digits, timerText);
+        lv_obj_add_event_cb(digits, drawDigits, LV_EVENT_DRAW_MAIN, nullptr);
+    } else
+        for (int i = 0; i < 4; i++) { // minutes, deux points, puis une case par chiffre des secondes : rien ne bouge autour de celui qui change
+            lv_label_set_long_mode(lDig[i] = text(d, 0, top, i ? i == 1 ? 40 : 80 : 170, &rf_font_150, c, i == 1 ? ":" : "", LV_TEXT_ALIGN_CENTER), LV_LABEL_LONG_CLIP);
+            lv_obj_set_style_text_letter_space(lDig[i], -6, 0);
+        }
+    lSec = text(d, 0, top + (digits && tall ? 88 : 74), 60, F35, c, "");
+    ticks = box(d, 13, top + gap, 428, tall ? 18 : 12, DEEP, 0);
+    lv_obj_add_event_cb(ticks, drawTicks, LV_EVENT_DRAW_MAIN, nullptr);
+    lLeft = text(d, 14, low, 200, F21, C(SOFT), "");
+    lEnd = text(d, 238, low, 202, F21, C(TXT), "", LV_TEXT_ALIGN_RIGHT);
+    dots(d, low + 11);
+    static const char *A[4] = {"– 1 min", "+ 1 min", "– 1 h", "+ 1 h"};
+    for (int i = 0; i < 4; i++) {
+        k = tmKey[i] = key(scr, 12 + i * 116, y, 108, 44, A[i], -1, F21);
+        lv_obj_add_event_cb(k, onTimer, LV_EVENT_SHORT_CLICKED, (void *)(intptr_t)i);
+        lv_obj_add_event_cb(k, onTimer, LV_EVENT_LONG_PRESSED, (void *)(intptr_t)i);
+        lv_obj_add_event_cb(k, onTimer, LV_EVENT_LONG_PRESSED_REPEAT, (void *)(intptr_t)i);
+    }
+    if (on) {
+        key(scr, 12, y + 56, 222, 106, "Annuler", A_TIM + TM_STOP, F25);
+        key(scr, 246, y + 56, 222, 106, tim.state == T_PAUSE ? "Reprendre" : "Pause", A_TIM + TM_HOLD, F35, true);
+    } else {
+        for (int i = 0; i < 10; i++) {
+            spell(PRE[i] * 60, s);
+            preset[i] = key(scr, 12 + i % 5 * 92, y + 52 + i / 5 * 48, 86, 42, s, A_TIM + TM_PRE + i, F21, tim.secs == PRE[i] * 60u);
+        }
+        key(scr, 12, y + 152, 456, 74, "Démarrer", A_TIM + TM_GO, F35, true);
+    }
+    timerTexts();
+}
+int RadioFace::timerLook(void) const { return !timerOn() ? 0 : tim.state | (!timerRuns() || timerLeft() < 3600 ? 0 : timerLeft() < 36000 ? 4 : 8); } // ce que montrent l'accueil et la nuit ; 4 : une heure ou plus, 8 : dix heures ou plus
+void RadioFace::timerTexts(void)
+{
+    const bool run = timerRuns();
+    const uint32_t s = run ? timerLeft() : tim.secs;
+    char a[40], b[16];
+    tmShown = s;
+    if (view != Timer) { // accueil et nuit
+        if (!lLeft) return;
+        hhmm(tim.end, b);
+        if (tim.state == T_DONE) snprintf(a, sizeof(a), b[0] ? "fini %s" : "fini", b);
+        else if (s < 3600) sprintf(a, "%02u:%02u", (unsigned)(s / 60), (unsigned)(s % 60));
+        else sprintf(a, "%u:%02u:%02u", (unsigned)(s / 3600), (unsigned)(s / 60 % 60), (unsigned)(s % 60));
+        setText(lLeft, a);
+        return;
+    }
+    const uint8_t big = s >= 3600; // heures et minutes en grand, secondes a cote, comme sur l'horloge
+    sprintf(a, "%02u:%02u", (unsigned)(big ? s / 3600 : s / 60) % 100, (unsigned)(big ? s / 60 : s) % 60);
+    const bool place = tmBig != big || strncmp(a, timerText, 2); // recentre quand les minutes changent, jamais a chaque seconde
+    if (digits) {
+        const int w = lv_obj_get_style_width(digits, 0), x = (454 - w - (big ? 48 : 0)) / 2;
+        if (tmBig != big) { lv_obj_set_x(digits, x + (big ? 0 : 6)); lv_obj_set_x(lSec, x + w + 3); }
+        if (strcmp(a, timerText)) lv_obj_invalidate(digits);
+    } else {
+        const char l[3] = {a[0], a[1], 0}, t[2] = {a[3], 0}, u[2] = {a[4], 0};
+        setText(lDig[0], l);
+        setText(lDig[2], t);
+        setText(lDig[3], u);
+        if (place) {
+            lv_point_t z;
+            lv_text_get_size(&z, l, &rf_font_150, -6, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+            const int x = (454 - z.x - 200 - (big ? 48 : 0)) / 2;
+            lv_obj_set_x(lDig[0], x + z.x / 2 - 85);
+            lv_obj_set_x(lDig[1], x + z.x);
+            lv_obj_set_x(lDig[2], x + z.x + 40);
+            lv_obj_set_x(lDig[3], x + z.x + 120);
+            lv_obj_set_x(lSec, x + z.x + 204);
+        }
+    }
+    strcpy(timerText, a);
+    tmBig = big;
+    sprintf(a, "%02u", (unsigned)(s % 60));
+    setText(lSec, big ? a : "");
+    lv_obj_invalidate(ticks);
+    for (int i = 0; i < 4; i++) { // grisee quand elle ne peut rien faire
+        lv_obj_t *l = lv_obj_get_child(tmKey[i], 0);
+        const lv_color_t t = C(timerCan(STEP[i]) ? TXT : 0x59646d);
+        if (!lv_color_eq(lv_obj_get_style_text_color(l, LV_PART_MAIN), t)) lv_obj_set_style_text_color(l, t, 0);
+    }
+    spell(run ? tim.total : s, b);
+    snprintf(a, sizeof(a), run ? tim.state == T_PAUSE ? "Pause, sur %s" : "Sur %s" : "%s", b);
+    setText(lLeft, a);
+    const uint32_t n = host->now(), end = run ? tim.end : n ? n + s : 0;
+    struct tm x, y;
+    a[0] = 0;
+    if (end && n && loc(end, &x) && loc(n, &y)) snprintf(a, sizeof(a), x.tm_mday == y.tm_mday ? "Fin à %02d:%02d" : "Fin demain à %02d:%02d", x.tm_hour % 24, x.tm_min % 60);
+    setText(lEnd, a);
+}
 void RadioFace::bRing(void)
 {
+    if (ringTm) { // le titre en premier et la touche Arreter en dernier : ils clignotent avec le fond
+        text(scr, 0, 24, 480, F35, C(TXT), "Minuteur terminé", LV_TEXT_ALIGN_CENTER);
+        digits = text(scr, 30, 96, 420, &rf_font_150, lum(), "00:00", LV_TEXT_ALIGN_CENTER);
+        lv_label_set_long_mode(digits, LV_LABEL_LONG_CLIP);
+        lDate = text(scr, 20, 262, 440, F25, C(TXT), "", LV_TEXT_ALIGN_CENTER);
+        char s[40], b[16];
+        spell(tim.secs, b);
+        snprintf(s, sizeof(s), "Relancer %s", b);
+        key(scr, 16, 330 + EXT, 218, 62, "+ 1 min", A_TIM + TM_MORE, F25);
+        key(scr, 16, 400 + EXT, 218, 62, s, A_TIM + TM_AGAIN, F21);
+        key(scr, 246, 330 + EXT, 218, 132, "Arrêter", A_AL + AL_STOP, F35, true);
+        return;
+    }
     text(scr, 0, 24, 480, F35, C(TXT), "Réveil", LV_TEXT_ALIGN_CENTER);
     digits = text(scr, 30, 96, 420, &rf_font_150, lum(), "", LV_TEXT_ALIGN_CENTER);
     lv_label_set_long_mode(digits, LV_LABEL_LONG_CLIP);
@@ -1676,7 +1850,6 @@ void RadioFace::bSettings(int m)
         const int total = hours ? 24 : 8;
         char h[8];
         auto name = [&](int i) -> const char * { if (!hours) return q.choice[i]; sprintf(h, "%d h", i); return h; };
-        auto wide = [&](const char *c) { lv_point_t z; lv_text_get_size(&z, c, F18, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE); return (int)z.x; };
         int sum = 0, count = 0;
         for (; count < total && name(count); count++) sum += wide(name(count)) + 30;
         int pad = 24, gap = 6;
@@ -1705,6 +1878,22 @@ void RadioFace::bSettings(int m)
             int to = mid - 240, end = rx + 14 - gap - 480;
             lv_obj_scroll_to_x(row, to < 0 ? 0 : to > end ? end : to, LV_ANIM_OFF);
         } else x = rx;
+        if (m == 0 && l < 3) { // pages a glisser
+            static const char *const P[3][3] = {{"Minuteur", "Météo", "Carte"}, {"ISS", "Concours"}, {"Après 3 min", "Jamais"}}, *const Q[3] = {"Pages, en glissant le doigt", "Pages, suite", "Retour à l'horloge"};
+            x = 190;
+            text(scr, x, y, 280, F18, C(SOFT), Q[l]);
+            for (int i = 0; i < 3 && P[l][i]; i++) {
+                const int w = wide(P[l][i]) + 24, k = l * 3 + i;
+                key(scr, x, y + 24, w, 39, P[l][i], (l > 1 ? A_STAY : A_PAGE + l * 3) + i, F18, l > 1 ? gd.stay == i : gd.pages >> k & 1);
+                x += w + 6;
+            }
+        }
+        if (m == 2 && (l == 1 || l == 3)) { // alertes qui ont leur propre page
+            text(scr, 262, y, 204, F18, C(SOFT), l == 1 ? "Passages de l'ISS" : "Vent et orage");
+            if (l == 1) issName(s);
+            else guardName(s);
+            key(scr, 262, y + 24, wide(s) + 28, 39, s, A_VIEW + (l == 1 ? IssSet : Guards), F18);
+        }
         if (m == 4 && l == 2 && cfg.o[4][1] & 4) { // bandes, si la page DX est cochee
             x = 178;
             text(scr, x, y, 280, F18, C(SOFT), "Bandes DX");
@@ -1733,8 +1922,12 @@ void RadioFace::bSettings(int m)
 void RadioFace::build(void)
 {
     lv_obj_clean(scr);
-    digits = meter = lSec = lDate = lZone = lHead = lName = lBuf = banner = kb = lUtc = strip = lTemp = lHour = lMin = lLevel = mover = lStorm = wifiIcon = lKp = lFlare = nullptr;
+    digits = meter = lSec = lDate = lZone = lHead = lName = lBuf = banner = kb = lUtc = strip = lTemp = lHour = lMin = lLevel = mover = lStorm = wifiIcon = lKp = lFlare = ticks = lLeft = lEnd = lNow = chart = globe = lWarn = lGrey = issMap = issSky = nullptr;
     memset(info, 0, sizeof(info));
+    memset(lIss, 0, sizeof(lIss));
+    memset(lCt, 0, sizeof(lCt));
+    memset(lDig, 0, sizeof(lDig));
+    memset(preset, 0, sizeof(preset));
     memset(beacon, 0, sizeof(beacon));
     lv_obj_set_style_bg_color(scr, C(BODY), 0);
     lv_obj_remove_flag(scr, LV_OBJ_FLAG_CLICKABLE);
@@ -1752,6 +1945,15 @@ void RadioFace::build(void)
     case Help: bHelp(); break;
     case Place: bPlace(); break;
     case App: bApp(); break;
+    case Timer: bTimer(); break;
+    case Forecasts: bForecast(); break;
+    case World: bWorld(); break;
+    case Guards: bGuard(); break;
+    case Warn: bWarn(); break;
+    case Iss: bIss(); break;
+    case Contests: bContests(); break;
+    case IssSet: bIssSet(); break;
+    case ContestSet: bContestSet(); break;
     case Device: host->page(); break;
     case Classic: break;
     default: bSettings(view - Set1);
@@ -1760,11 +1962,12 @@ void RadioFace::build(void)
 }
 void RadioFace::show(View v)
 {
-    if (v == Read || v == Ring || v == Classic) { // un message, le reveil ou Meshtastic arretent l'essai de la nuit
+    if (v == Read || v == Ring || v == Warn || v == Classic) { // un message, le reveil, l'alerte ou Meshtastic arretent l'essai de la nuit
         if (preview && v == Classic) light(host->dayBrightness());
         preview = 0;
     }
     if (preview && v == Home) v = Night;
+    if (v == Timer && tim.state == T_DONE) timerState(T_OFF); // vu
     if (v == Night) nightAt = lv_tick_get();
     if (v != view) {
         char s[60];
@@ -1775,6 +1978,14 @@ void RadioFace::show(View v)
         locator(place);
         if (place[0] < 'A') strcpy(place, "JN18aa"); // position encore inconnue
     }
+    if (v == Forecasts && view != Forecasts && view != Guards) { fcDay = -1; fcScroll = 0; }
+    if (v == World && view != World && lv_tick_get() - lastDx > 120000) lastDx = 0; // des DX tout frais
+    if (v == Guards && view != Guards && view != Warn) guardFrom = view;
+    if (v == Iss && view != Iss && view != IssSet) { issPick = 0; issUp = issRun = false; }
+    if (v == Contests && view != Contests && view != ContestSet) ctPick = 0;
+    if (v == IssSet && view != IssSet) issFrom = view;
+    if (sheet(v)) rest = v;
+    if (view == Warn && v != Warn && warnTest) seen();
     view = v;
     dimEnd = 0;
     if (shade) { lv_obj_delete(shade); shade = nullptr; }
@@ -1786,7 +1997,9 @@ void RadioFace::show(View v)
     if (trying && v != Alarm) { trying = false; host->beep(0, 0, 0); }
     light(v == Ring ? 255 : v == Night ? (opt(3, 0, 3) ? 0 : NL[nightLevel() - 1][0]) : host->dayBrightness());
     if (preview && v != Night) veil();
+    const uint32_t t0 = lv_tick_get();
     build();
+    if (lv_tick_get() - t0 > 150) { char s[50]; snprintf(s, sizeof(s), "vue %d construite en %u ms", (int)v, (unsigned)(lv_tick_get() - t0)); host->note(s); }
     if (lv_screen_active() != scr) lv_screen_load(scr);
 }
 // Bouton du dessus : rien d'autre ne rallume l'ecran, et la dalle tactile est coupee pendant ce temps
@@ -1801,7 +2014,7 @@ void RadioFace::power(bool on)
     lv_display_trigger_activity(nullptr);
     if (!on && view == Ring) { ringEnd(false); return; } // eteindre pendant la sonnerie l'arrete
     if (view == Classic) light(host->dayBrightness());
-    else show(on && (view == Night || view == Read) ? Home : view);
+    else show(on && (view == Night || view == Read) ? day() : view);
 }
 void RadioFace::apply(void)
 {
@@ -1817,7 +2030,7 @@ void RadioFace::update(void)
         char old[8];
         strcpy(old, clockText);
         clockTexts();
-        if (digits) {
+        if (digits && !(view == Ring && ringTm)) {
             if (!opt(0, 3, 1) || view == Ring) setText(digits, clockText);
             else if (strcmp(old, clockText)) lv_obj_invalidate(digits);
         }
@@ -1828,9 +2041,9 @@ void RadioFace::update(void)
         } else sprintf(a, "%d", u);
         setText(info[3], a);
     }
-    if (view == Home || view == Night) { // cloche : apparait, change ou disparait
+    if (view == Home || view == Night) { // cloche ou minuteur : apparait, change ou disparait
         bell(b);
-        if (strcmp(bellText, b) && !(view == Night && opt(3, 0, 3)) && !banner && pending < 0) pending = A_VIEW + view;
+        if ((strcmp(bellText, b) || tmBuilt != timerLook()) && !(view == Night && opt(3, 0, 3)) && !banner && pending < 0) pending = A_VIEW + view;
     }
     if (view == Alarm) {
         auto &q = al.a[alTab];
@@ -1844,7 +2057,27 @@ void RadioFace::update(void)
         setText(lDate, a);
     }
     if (view == App) { host->linkState(a, sizeof(a)); setText(lDate, a); }
-    if (view == Ring && n && loc(n, &t)) {
+    if (view == Timer) {
+        clockTexts();
+        setText(lNow, clockText);
+        if (tim.state != T_RUN) timerTexts(); // en marche, a chaque seconde du decompte
+    }
+    if (view == Forecasts || view == Warn || view == Iss || view == Contests) { clockTexts(); setText(lNow, clockText); }
+    if (view == Iss) issTexts(false);
+    if (view == Contests) ctTexts(false);
+    if (view == World) {
+        if (n && gmt(n, &t)) sprintf(a, "%02d:%02d UTC", t.tm_hour % 24, t.tm_min % 60);
+        else strcpy(a, "--:-- UTC");
+        if (strcmp(a, lv_label_get_text(lNow))) { setText(lNow, a); worldTexts(); lv_obj_invalidate(globe); } // chaque minute
+    }
+    if (view == Night && lWarn) { if (!warnLine(a, sizeof(a), false)) a[0] = 0; setText(lWarn, a); }
+    if (view == Ring && ringTm) {
+        char h[8];
+        spell(tim.total, b);
+        hhmm(tim.end, h);
+        snprintf(a, sizeof(a), h[0] ? "%s, fin à %s" : "%s", b, h);
+        setText(lDate, a);
+    } else if (view == Ring && n && loc(n, &t)) {
         snprintf(a, sizeof(a), "%s %d %s", DAYS[t.tm_wday % 7], t.tm_mday, MONTHS[t.tm_mon % 12]);
         setText(lDate, a);
     }
@@ -1864,7 +2097,10 @@ void RadioFace::update(void)
             opt(0, 2, 1) ? gmt(n, &t) : loc(n, &t);
             snprintf(a, sizeof(a), "%s %d %s %d", DAYS[t.tm_wday % 7], t.tm_mday, MONTHS[t.tm_mon % 12], t.tm_year + 1900);
         }
+        lv_color_t c = lum();
+        if (n % 12 < 5 && warnLine(b, sizeof(b), tmBuilt)) { strcpy(a, b); c = C(BAD); } // vent ou orage attendu : en alternance avec la date
         setText(lDate, a);
+        if (!lv_color_eq(lv_obj_get_style_text_color(lDate, LV_PART_MAIN), c)) lv_obj_set_style_text_color(lDate, c, 0);
         if (lTemp) { sprintf(a, "%d °C", (int)lroundf(wx.temp)); setText(lTemp, a); }
         if (wxBuilt != weatherOn() && !banner && pending < 0) pending = A_VIEW + Home;
         for (int i = 0; i < 3; i++)
@@ -1900,7 +2136,7 @@ void RadioFace::transmit(double la, double lo)
     const int32_t a = (int32_t)lround(la * 1e7), o = (int32_t)lround(lo * 1e7);
     host->setPlace(a, o);
     setPosition(own, a, o);
-    lastWx = 0; // la meteo suit
+    lastWx = lastFc = 0; // la meteo suit
 }
 // La passerelle porte le meme indicatif que l'ecran ; s'il y en a plusieurs, la derniere entendue
 RadioFace::Node *RadioFace::gateway(void)
@@ -1976,6 +2212,25 @@ void RadioFace::act(int c)
     } else if (c >= A_APP && c < A_APP + 90) {
         host->setOption((c - A_APP) / 10, (c - A_APP) % 10);
         if (view == App) build();
+    } else if (c >= A_TIM && c < A_TIM + TM_END) {
+        c -= A_TIM;
+        if (c == TM_AGAIN || c == TM_MORE) { if (view == Ring && ringTm) ringEnd(false, c == TM_AGAIN ? tim.secs : 60); return; }
+        if (view != Timer) return;
+        if (c == TM_GO) timerGo(tim.secs);
+        else if (c == TM_STOP) timerState(T_OFF);
+        else if (c == TM_HOLD) timerState(tim.state == T_RUN ? T_PAUSE : T_RUN);
+        else {
+            if (c >= TM_PRE) tim.secs = PRE[c - TM_PRE] * 60;
+            else { // sonnerie suivante, a entendre tout de suite
+                tim.sound = (tim.sound + 1) & 3;
+                trying = tim.sound != 3;
+                ringStart = nextNote = lv_tick_get();
+                note = 0;
+                host->beep(0, 0, 0);
+            }
+            host->save("timer", &tim, sizeof(tim));
+        }
+        build();
     } else if (c >= A_BAND && c < A_BAND + 4) {
         uint8_t v = cfg.dxBands ^ (1 << (c - A_BAND));
         if (!v) return; // au moins une bande
@@ -1984,7 +2239,19 @@ void RadioFace::act(int c)
         dxNone = false;
         lastDx = 0;
         apply();
-    } else if (c >= A_OPT) {
+    } else if (c >= A_DAY && c < A_DAY + 10) { // un jour en grand, ou les quatre
+        fcDay = c - A_DAY > 3 ? -1 : c - A_DAY;
+        fcScroll = 0;
+        if (view == Forecasts) build();
+    } else if (c >= A_DX && c <= A_DX + MAXDX) { // DX a suivre sur la carte ; encore : le plus recent
+        c -= A_DX;
+        if (c < dxCount && !dx[c].lat && !dx[c].lon) return; // place inconnue
+        if (c >= dxCount || !strcmp(dxPick, dx[c].call)) dxPick[0] = 0;
+        else copy8(dxPick, dx[c].call, sizeof(dxPick));
+        if (view == World) { worldTexts(); lv_obj_invalidate(globe); }
+    } else if (c >= A_ISS) moreAct(c);
+    else if (c >= A_PAGE) guardAct(c);
+    else if (c >= A_OPT) {
         c -= A_OPT;
         int m = c / 200, l = c % 200 / 40, i = c % 40;
         uint8_t &o = cfg.o[m][l];
@@ -2036,7 +2303,8 @@ void RadioFace::act(int c)
     } else if (c >= A_WX && c < A_WX + WX_SERVERS) {
         cfg.o[1][4] = c - A_WX;
         wx.ok = false;
-        lastWx = 0;
+        if (fc.model != fcModel(c - A_WX)) fc.n = 0;
+        lastWx = lastFc = 0;
         apply();
     } else if (c >= A_PHRASE && c < A_PHRASE + 4) {
         const char *p = cfg.phrase[c - A_PHRASE];
@@ -2114,16 +2382,42 @@ void RadioFace::act(int c)
 void RadioFace::loop(void)
 {
     uint32_t ms = lv_tick_get(), idle = lv_display_get_inactive_time(nullptr);
+    static uint32_t passed = 0; // diagnostic : un dessin trop long se verrait comme un arret
+    if (passed && ms - passed > 350 && view != Classic && !host->app()) {
+        char s[60];
+        snprintf(s, sizeof(s), "interface arretee %u ms, vue %d", (unsigned)(ms - passed), (int)view);
+        host->note(s);
+    }
+    passed = ms;
+    swipe();
     if (pending >= 0) {
         int p = pending;
         pending = -1;
         act(p);
     }
-    if (chirps && (view == Ring || trying)) chirps = 0; // le reveil passe avant
-    if (chirps && (int32_t)(ms - chirpAt) >= 0) { // deux notes montantes a l'arrivee d'un message
-        host->beep(chirps == 2 ? 90 : 160, chirps == 2 ? 2100 : 2700, 127);
+    const uint32_t tick = lv_tick_get(), gone = tick - tmTick;
+    tmTick = tick;
+    if (tim.state == T_RUN && !tmWait) {
+        tmLeft = gone < tmLeft ? tmLeft - gone : 0;
+        if (!tmLeft && !(view == Ring && !ringTm)) { // le reveil, s'il sonne, passe avant
+            timerState(T_DONE);
+            ring(true);
+            return;
+        }
+        if (timerLeft() != tmShown && (view == Timer || view == Home || view == Night)) timerTexts();
+    }
+    if (tmSave && (int32_t)(tick - tmSave) > 1000) { tmSave = 0; host->save("timer", &tim, sizeof(tim)); }
+    if (view == Ring || trying) chirps = sirens = 0; // le reveil passe avant
+    if (sirens && (int32_t)(ms - sirenAt) >= 0) { // alerte de vent ou d'orage : deux tons qui alternent
+        host->beep(180, sirens & 1 ? 2000 : 2700, 127);
+        sirens--;
+        sirenAt = ms + 240;
+        chirps = 0;
+    }
+    if (chirps && (int32_t)(ms - chirpAt) >= 0) { // deux notes montantes a l'arrivee d'un message, deux fois pour un passage de l'ISS
+        host->beep(chirps & 1 ? 160 : 90, chirps & 1 ? 2700 : 2100, 127);
         chirps--;
-        chirpAt = ms + 150;
+        chirpAt = ms + (chirps == 2 ? 400 : 150);
     }
     if (host->button() & 1) power(off);
     if (dimEnd && (int32_t)(ms - dimEnd) > 0) {
@@ -2131,12 +2425,12 @@ void RadioFace::loop(void)
         light(host->dayBrightness());
         if (shade) { lv_obj_delete(shade); shade = nullptr; }
     }
-    if (preview && ms - preview >= 120000) { // fin de l'essai
+    if (preview && (int32_t)(ms - preview) >= 120000) { // fin de l'essai ; preview, fixe par l'appui juste au-dessus, peut depasser ms
         preview = 0;
         lv_display_trigger_activity(nullptr);
         if (view == Night) show(Home);
         else { light(host->dayBrightness()); if (shade) { lv_obj_delete(shade); shade = nullptr; } if (view == Set4) build(); }
-    } else if (preview && view == Night && !off && ms - nightAt > 800 && idle < 300) show(Set4); // toucher : reglages, toujours a la luminosite de nuit
+    } else if (preview && view == Night && !off && (int32_t)(ms - nightAt) > 800 && idle < 300) show(Set4); // toucher : reglages, toujours a la luminosite de nuit
     bool was = trying;
     ringLoop(ms);
     if (was && !trying && view == Alarm) build();
@@ -2145,7 +2439,7 @@ void RadioFace::loop(void)
         host->save("alarm", &al, sizeof(al));
     }
     if (cfgDirty && ms - cfgTick > 1500) { cfgDirty = false; host->save("cfg", &cfg, sizeof(cfg)); }
-    if (view == Night && !preview && !off && idle < 300) show(Home); // toucher l'ecran le rallume
+    if (view == Night && !preview && !off && idle < 300) show(day()); // toucher l'ecran le rallume
     if (meter && ms - lastNeedle > 60) {
         lastNeedle = ms;
         target = meterPos();
@@ -2155,6 +2449,7 @@ void RadioFace::loop(void)
             lv_obj_invalidate(meter);
         }
     }
+    issLoop();
     if (ms - lastSec < 1000) return;
     lastSec = ms - lastSec > 3000 ? ms : lastSec + 1000;
     trafficPos = (trafficPos + 1) % 60;
@@ -2170,7 +2465,7 @@ void RadioFace::loop(void)
     }
     if (alerting && alertEnd && (int32_t)(ms - alertEnd) > 0) { // reste non lu
         alerting = false;
-        if (view == Read) show(isNight() && idle > 12000 ? Night : Home); // la nuit, sans passer par l'accueil
+        if (view == Read) show(isNight() && idle > 12000 ? Night : before == Timer ? Timer : day()); // la nuit, sans passer par l'accueil
         else if (view != Classic) build();
     }
     uint32_t n0 = host->now();
@@ -2184,7 +2479,9 @@ void RadioFace::loop(void)
         lv_obj_t *stop = lv_obj_get_child(scr, -1); // le bouton Arreter reste visible sur le fond allume
         lv_obj_set_style_bg_color(stop, on ? C(0x171412) : lum(), 0);
         lv_obj_set_style_text_color(lv_obj_get_child(stop, 0), on ? lum() : C(0x171412), 0);
-    } else if (n0 && loc(n0, &t0)) {
+    }
+    timerSec(n0);
+    if ((view != Ring || ringTm) && n0 && loc(n0, &t0)) { // l'heure du reveil l'emporte sur un minuteur qui sonne
         bool now = snoozeAt && n0 >= snoozeAt;
         if (now) snoozeAt = 0;
         const bool setting = view == Alarm && alTick && ms - alTick < 5000; // l'heure defile pendant le reglage : ne pas sonner au passage
@@ -2195,28 +2492,49 @@ void RadioFace::loop(void)
             rings = 0;
             if (!q.days) { q.on = 0; alDirty = true; alTick = ms; } // une seule fois
         }
-        if (now) { alLast = n0 / 60; ring(); return; }
+        if (now) { alLast = n0 / 60; ring(false); return; }
     }
     gpsLoop(ms);
     if (view == Place && cfg.gps) placeTexts();
+    guardLoop(ms);
+    issSecond(ms, n0);
+    if (view == Warn) { // bandeau rouge : clignote pendant une minute
+        const uint32_t s = (ms - warnAt) / 1000;
+        const bool on = (gd.how == 0 || gd.how == 3) && (s >= 60 || !(s & 1));
+        lv_obj_set_style_bg_color(strip, C(on ? BAD : DEEP), 0);
+        for (int i = 0; i < 2; i++) lv_obj_set_style_text_color(lv_obj_get_child(strip, i), C(on ? DEEP : BAD), 0);
+    }
     bool night = isNight();
-    if (view == Home && night && idle > 20000 && !banner) show(Night);
-    else if (view == Night && !night && !preview) show(Home);
-    else if (view != Home && view != Night && view != Ring && idle > (view == Classic ? host->classicIdle() : 180000u) && !(view == Read && alerting) && !(view == Device && host->keep())) show(Home);
+    const bool held = (view == Timer && tim.state == T_RUN) || stays() || issHold(); // la page reste affichee
+    if ((view == Home || held || (view == Warn && !warnTest && !gd.night)) && night && idle > 20000 && !banner && !issHold()) show(Night);
+    else if (view == Night && !night && !preview) show(day());
+    else if (view != Home && view != Night && view != Ring && !held && !(view == Warn && !warnTest) && idle > (view == Classic ? host->classicIdle() : 180000u) && !(view == Read && alerting) && !(view == Device && host->keep())) show(Home);
     if (fresh) {
         fresh = false;
         if (view == Radio) radioFresh();
         else if (view == Help) build();
+        else if (view == World) { worldTexts(); lv_obj_invalidate(globe); }
     }
     if (host->wifiState() == 2) {
-        bool x = cfg.o[4][1] & 4; // indices et tempetes : toutes les 30 minutes, 2 minutes apres un echec
+        bool x = cfg.o[4][1] & 4 || view == World; // indices et tempetes : toutes les 30 minutes, 2 minutes apres un echec
         if (!lastFetch || ms - lastFetch > (solar.ok && storm.ok ? 1800000u : 120000u)) { lastFetch = ms | 1; host->fetch(true, 0); }
         if (!lastFlare || ms - lastFlare > 300000) { lastFlare = ms | 1; host->fetchFlare(); }
-        if (x && (!lastDx || ms - lastDx > 300000)) { lastDx = ms | 1; host->fetch(false, cfg.dxBands); }
+        if (x && (!lastDx || ms - lastDx > (dxCount || dxNone ? 300000u : 60000u))) { lastDx = ms | 1; host->fetch(false, cfg.dxBands); }
         Node *me = find(own); // meteo : toutes les 20 minutes, 2 minutes apres un echec
         if (opt(4, 4, 0) && me && (me->lat || me->lon) && (!lastWx || ms - lastWx > (wx.ok && ms - wxTick < 1300000 ? 1200000u : 120000u))) {
             lastWx = ms | 1;
             host->fetchWeather(cfg.o[1][4], me->lat * 1e-7, me->lon * 1e-7, n0);
+        }
+        // previsions : toutes les heures ; apres un echec, 20 secondes, une minute, puis 3 minutes
+        if ((gd.pages & 2 || gd.gust || gd.storm || view == Forecasts) && me && (me->lat || me->lon) && (!lastFc || ms - lastFc > (!fcTries ? 3600000u : fcTries < 2 ? 20000u : fcTries < 3 ? 60000u : 180000u))) {
+            lastFc = ms | 1;
+            if (fcTries < 200) fcTries++;
+            host->fetchForecast(cfg.o[1][4], me->lat * 1e-7, me->lon * 1e-7);
+        }
+        // orbite de l'ISS : deux fois par jour ; elle reste juste plusieurs jours. Apres un echec : 30 secondes, 5 minutes, puis une heure
+        if (issWanted() && n0 && (!orb.got || n0 - orb.got > 43200) && (!issTick || ms - issTick > (issTries < 2 ? 30000u : issTries < 4 ? 300000u : 3600000u))) {
+            issTick = ms | 1;
+            if (host->fetchIss() && issTries < 200) issTries++;
         }
     }
     update();

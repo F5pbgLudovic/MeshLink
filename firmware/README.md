@@ -13,12 +13,14 @@ Sous Windows, le compilateur échoue (« CreateProcess: No such file or director
 
 `buzzer/` contient le programme du second processeur (RP2040), qui fait sonner le réveil. Dans ce dossier : `pio run -e buzzer`. Le fichier `.uf2` obtenu se copie sur le lecteur `RPI-RP2`, ou se donne à `assembler.py`. Commandes reçues de l'ESP32 (trames COBS, 115200 bauds) : `0xA1` + durée en ms (uint32), fréquence (uint16) et rapport cyclique (uint8) facultatifs ; `0xA2` arrête ; `0xA4` cherche un GPS sur la prise Grove I2C (broche 21, 9600 bauds), dont les phrases GGA repartent dans des trames `0xB6`. Par USB : `v` version, `b` bip, `g` recherche du GPS, ou une phrase NMEA pour simuler un GPS.
 
+`carte.py` fabrique `radioface/rf_world.c`, la carte du monde (côtes, lacs et villes de Natural Earth au 1:50 000 000, simplifiés). Il ne sert qu'à la refaire.
+
 `simulateur.cpp` dessine toutes les vues de la façade dans des images, sur le PC et sans appareil. Il se compile avec LVGL 9.3.0 et les fichiers de `radioface/`.
 
 | Fichier publié | Adresse d'écriture |
 |---|---|
-| `MeshLink-ecran-1.00-complet.bin` | 0x0 |
-| `MeshLink-ecran-1.00-ota.bin` | 0x5D0000 |
-| `MeshLink-ecran-1.00-fichiers.bin` | 0x670000 |
-| `MeshLink-ecran-1.00-mise-a-jour.bin` (réglages conservés) | 0x10000 |
-| `MeshLink-ecran-1.00-buzzer.uf2` | second processeur, lecteur `RPI-RP2` |
+| `MeshLink-ecran-1.03-complet.bin` | 0x0 |
+| `MeshLink-ecran-1.03-ota.bin` | 0x5D0000 |
+| `MeshLink-ecran-1.03-fichiers.bin` | 0x670000 |
+| `MeshLink-ecran-1.03-mise-a-jour.bin` (réglages conservés) | 0x10000 |
+| `MeshLink-ecran-1.03-buzzer.uf2` | second processeur, lecteur `RPI-RP2` |

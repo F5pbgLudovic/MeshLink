@@ -4,5 +4,7 @@
 void faceNetFetch(bool solar, uint8_t dxBands); // lance la lecture en tache de fond
 void faceNetFlare(void);
 void faceNetWeather(int server, double lat, double lon, uint32_t now);
+void faceNetForecast(int server, double lat, double lon);
+bool faceNetIss(void); // faux : la demande precedente est encore en route
 int faceNetWifi(void);                  // niveau Wi-Fi de 1 a 4, 0 si non connecte
-void faceNetPoll(RadioFace *f);         // recopie les resultats, depuis la tache graphique
+void faceNetPoll(RadioFace *f, bool ready); // recopie les resultats, depuis la tache graphique ; ready : les stations sont chargees, Internet peut servir

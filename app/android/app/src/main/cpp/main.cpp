@@ -48,6 +48,7 @@ static jstring text(JNIEnv *e, const std::string &s) // NewStringUTF n'admet pas
 }
 static std::string updates; // etat des mises a jour, donne par Java
 static bool ringing(void) { return face && face->current() == RadioFace::Ring; }
+static bool warns(void) { return face && face->current() == RadioFace::Warn; } // alerte vent ou orage a l'ecran
 
 struct Android : Platform {
     bool playing = false, loud = false;
@@ -75,7 +76,7 @@ struct Android : Platform {
         e->DeleteLocalRef(a);
         e->DeleteLocalRef(b);
     }
-    static bool alarm(void) { return ringing() || (face && face->current() == RadioFace::Alarm); } // volume du reveil, meme en silencieux
+    static bool alarm(void) { return ringing() || warns() || (face && (face->current() == RadioFace::Alarm || face->current() == RadioFace::Timer || face->current() == RadioFace::Guards)); } // volume du reveil, meme en silencieux
     void sound(bool on) override
     {
         playing = on;
@@ -157,7 +158,7 @@ static void loop(void)
             appLoop();
             if (os.playing && os.loud != Android::alarm()) os.sound(true); // la meme sortie ne sert pas au reveil et aux messages
             if (window && canvas.dirty) { canvas.dirty = false; paint(); }
-            nap = visible ? 8 : ringing() ? 15 : 100;
+            nap = visible ? 8 : ringing() || warns() ? 15 : 100;
         }
         usleep(nap * 1000);
     }
@@ -241,11 +242,11 @@ JAVA(void, run)(JNIEnv *, jclass, jboolean v, jboolean s)
     if (!v) pointer.down = false;
     wake.notify_all();
 }
-JAVA(jlong, next)(JNIEnv *, jclass) { std::lock_guard<std::mutex> l(gate); return face->nextAlarm(); }
+JAVA(jlong, next)(JNIEnv *, jclass) { std::lock_guard<std::mutex> l(gate); return face->nextRing(); }
 JAVA(jint, state)(JNIEnv *, jclass)
 {
     std::lock_guard<std::mutex> l(gate);
-    return ringing() | (face->snoozed() ? 2 : 0) | (prefs.stay ? 4 : 0) | (prefs.lit ? 8 : 0) | (mesh.state == Mesh::Connected ? 16 : 0) | (prefs.manual ? 32 : 0) | (mesh.hold || paramsState() == 2 ? 64 : 0) | (paramsState() == 1 ? 128 : 0);
+    return ringing() | (face->snoozed() ? 2 : 0) | (prefs.stay ? 4 : 0) | (prefs.lit ? 8 : 0) | (mesh.state == Mesh::Connected ? 16 : 0) | (prefs.manual ? 32 : 0) | (mesh.hold || paramsState() == 2 ? 64 : 0) | (paramsState() == 1 ? 128 : 0) | (ringing() && face->timerRings() ? 256 : 0) | (face->current() == RadioFace::Home ? 512 : 0);
 }
 JAVA(void, fill)(JNIEnv *e, jclass, jshortArray a)
 {

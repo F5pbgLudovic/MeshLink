@@ -1,9 +1,13 @@
 // MeshLink - facade "poste radio" pour SenseCAP Indicator (480x480)
 // (c) 2026 F5PBG - GPL v3. S'ajoute a l'interface Meshtastic (device-ui) sans la remplacer.
 #pragma once
+#include "Orbit.h"
 #include "RadioData.h"
+#include "Weather.h"
 #include "lvgl.h"
 #include <stdint.h>
+
+#define FACE_VERSION "1.03" // interface de l'ecran ; aussi dans le nom des fichiers publies (src/Installer.cs)
 
 class RadioFace
 {
@@ -24,6 +28,8 @@ class RadioFace
         virtual void fetch(bool solar, uint8_t dxBands) = 0; // bandes : 1 HF, 2 50 MHz, 4 144 MHz, 8 UHF ; demande de mise a jour par Internet
         virtual void fetchFlare(void) = 0;
         virtual void fetchWeather(int server, double lat, double lon, uint32_t now) = 0;
+        virtual void fetchForecast(int, double, double) {} // serveur, latitude, longitude : quatre jours, heure par heure
+        virtual bool fetchIss(void) { return false; } // elements d'orbite de la station spatiale ; faux : la demande precedente est encore en route
         virtual bool load(const char *name, void *p, size_t n) = 0;
         virtual void save(const char *name, const void *p, size_t n) = 0;
         virtual void beep(uint32_t ms, uint16_t hz, uint8_t duty) = 0; // buzzer, ms = 0 : silence
@@ -34,6 +40,8 @@ class RadioFace
         // Pour l'application Windows ou Android seulement (dossier app) ; l'ecran garde ces valeurs
         struct Option { const char *label; const char *choice[5]; int on; };
         virtual bool app(void) { return false; }
+        virtual float scale(void) { return 0; } // points reels pour un point de la facade ; 0 : l'ecran, images en RGB565
+        virtual void tell(const char *, const char *) {} // alerte a signaler si la fenetre n'est pas devant : titre, texte
         virtual bool option(int, Option &) { return false; } // ligne i de la page Application, faux apres la derniere
         virtual void setOption(int, int) {}
         virtual void linkState(char *s, size_t n) { if (n) s[0] = 0; }
@@ -44,7 +52,8 @@ class RadioFace
         virtual bool keep(void) { return false; } // reglage en cours : ne pas revenir a l'horloge
         virtual const lv_font_t *icon(const char **s) { *s = ""; return LV_FONT_DEFAULT; } // dessin de la touche Appli
     };
-    enum View { Home, Night, Read, Messages, Write, Stations, Radio, Set1, Set2, Set3, Set4, Set5, Weather, Alarm, Ring, Help, Place, App, Device, Classic };
+    enum View { Home, Night, Read, Messages, Write, Stations, Radio, Set1, Set2, Set3, Set4, Set5, Weather, Alarm, Ring, Help, Place, App, Device, Timer, Forecasts, World, Guards, Warn, Iss, Contests, IssSet, ContestSet, Classic };
+    enum { SHEETS = 6 }; // pages a glisser, l'horloge comprise
     enum { DEVICE = 3000 }; // codes d'action de la page Device : 1 revient en arriere
 
     static RadioFace *create(Host *h);
@@ -53,6 +62,7 @@ class RadioFace
     void power(bool on); // bouton du dessus
     void typed(const char *utf8); // clavier du PC : texte, "\b" efface, "\r" envoie
     void back(void);              // touche Echap ou Retour
+    void turn(bool next);         // fleches du clavier : page a glisser suivante ou precedente
     bool alerted(void) const { return alerting; }
     void who(uint32_t n, char *out, size_t len) { nameOf(n, out, len); }
     void loop(void); // a appeler souvent, depuis la tache graphique
@@ -71,10 +81,14 @@ class RadioFace
     struct Storm { int g, s, r; bool ok; } storm; // echelles NOAA, 0 a 5
     struct Flare { char cls[6]; int rank; } flare; // eruption solaire en cours
     uint32_t solarTick, flareTick;                 // arrivee des donnees, 0 = jamais
-    struct Dx { char freq[12]; char call[14]; } dx[5];
+    enum { MAXDX = 24 };
+    struct Dx { char freq[12]; char call[14]; int16_t lat, lon; char at[6]; } dx[MAXDX]; // centiemes de degre, est positif, 0 et 0 si inconnus ; at : heure UTC. Du plus recent au plus ancien
     uint8_t dxCount; bool dxNone; // dxNone : reponse recue, mais vide
     struct Wx { int server; float temp; int kind; bool ok; };
+    void indices(const Solar &o); // reponse de hamqsl.com
     void weather(const Wx &w);
+    void forecast(const Forecast &f);
+    void orbit(const Orbit &o);
     void gpsData(const Gps &g) { gps = g; gpsTick = lv_tick_get() | 1; }
     volatile bool fresh; // vrai quand solar ou dx vient de changer
 
@@ -89,6 +103,21 @@ class RadioFace
     struct Alarms { uint32_t magic; struct { uint8_t on, hour, min, days; } a[2]; uint8_t snooze, sound; } al;
     bool snoozed(void) const { return snoozeAt != 0; } // sonnerie repoussee de quelques minutes
     uint32_t nextAlarm(int *which = nullptr); // heure UTC de la prochaine sonnerie, 0 si aucune
+    // Minuteur : secs, duree choisie ; total, duree du decompte en cours ; left, ms restantes en pause ; end, fin en UTC, pour reprendre apres un redemarrage
+    enum { T_OFF, T_RUN, T_PAUSE, T_DONE }; // T_DONE : fini, personne ne l'a encore vu
+    struct Countdown { uint32_t magic, secs, total, left, end; uint8_t state, sound; } tim;
+    void timerLoad(void);
+    uint32_t timerLeft(void) const { return (tmLeft + 999) / 1000; } // secondes affichees
+    uint32_t nextRing(void);      // reveil ou fin du minuteur, le premier des deux ; 0 si rien
+    bool timerRings(void) const { return ringTm; } // la sonnerie en cours est celle du minuteur
+    // Pages a glisser et alerte de vent ou d'orage. pages : bits minuteur, meteo, carte, ISS, concours, puis 64 : ces deux-la sont connues ; stay : les pages, sauf le minuteur, restent affichees
+    // gust : rafales en km/h, 0 = pas d'alerte ; lead : heures avant ; how : comme pour les messages ; night : sonner aussi la nuit ; top, gustEnd, stormEnd : episodes deja signales
+    struct Guard { uint32_t magic; uint8_t pages, stay, gust, storm, lead, how, night, top; uint32_t gustEnd, stormEnd; } gd;
+    void guardLoad(void);
+    // ISS : warn, prevenir (rang dans la liste des minutes) ; high, hauteur minimale (rang) ; eye, seulement si visible a l'oeil nu ; quiet, sans son ; night, la nuit aussi ; told, passage deja annonce
+    // Concours : modes, bits CW, SSB, numerique ; bands, bits HF, THF ; weekly, rendez-vous reguliers ; utc, heures UTC
+    struct Extra { uint32_t magic; uint8_t warn, high, eye, quiet, night, modes, bands, weekly, utc, spare[3]; uint32_t told; } ex;
+    void moreLoad(void);
 
   private:
     friend struct Params;
@@ -105,17 +134,22 @@ class RadioFace
     int reading; bool alerting; uint32_t alertEnd; int flashes, chirps; uint32_t chirpAt;
     char buf[204]; bool toDirect; uint32_t toNode; uint8_t toCh; uint8_t kbPage;
     volatile int pending;
-    uint32_t lastSec, lastNeedle, sigTick, lastFetch, lastDx, lastFlare, lastWx, wxTick;
+    uint32_t tmLeft, tmTick, tmShown, tmSave; bool tmWait, ringTm; uint8_t tmBuilt, tmBig; View ringFrom; // tmWait : decompte a reprendre des que l'heure est connue
+    uint8_t swiping; lv_point_t swipeAt; // 1 : doigt pose, 2 : glissement deja pris en compte
+    uint32_t lastSec, lastNeedle, sigTick, lastFetch, lastDx, lastFlare, lastWx, wxTick, lastFc, fcTick; uint8_t fcTries; // fcTries : demandes de previsions restees sans reponse
     Wx wx; bool wxBuilt;
+    Forecast fc; uint32_t fcAt, fcSlot; int8_t fcDay; int fcScroll; const char *fcWhy; // fcAt : heure de reception ; fcDay : jour agrandi, -1 : les quatre ; fcWhy : ce que la page encore vide attend
+    uint8_t warning; bool warnTest, gdDirty; uint32_t warnAt, sirenAt, gdTick; int sirens, calls; FcWatch ahead; View guardFrom, rest; // warning : 1 rafales, 2 orage, pas encore vus ; rest : derniere page a glisser affichee
+    char dxPick[14]; uint32_t mapMin; // DX choisi sur la carte ; minute deja dessinee
     bool off, cfgDirty; uint32_t cfgTick, dimEnd, preview, nightAt; // dimEnd : niveau montre quelques secondes ; preview : nuit essayee pendant 2 minutes
     int alTab, rings, note; bool alDirty, trying; uint32_t alTick, alLast, snoozeAt, ringStart, nextNote;
     int32_t lastRssi; float lastSnr; float needle, target;
     uint8_t traffic[60]; int trafficPos;
-    lv_obj_t *scr, *digits, *meter, *lSec, *lDate, *lZone, *lHead, *lName, *info[8], *lBuf, *banner, *kb, *tab, *beacon[5], *lUtc, *strip, *lTemp, *lHour, *lMin, *lLevel, *shade, *mover, *dxRow[10][2], *lStorm, *wifiIcon, *lPlace[8], *lKp, *lFlare;
+    lv_obj_t *scr, *digits, *meter, *lSec, *lDate, *lZone, *lHead, *lName, *info[8], *lBuf, *banner, *kb, *tab, *beacon[5], *lUtc, *strip, *lTemp, *lHour, *lMin, *lLevel, *shade, *mover, *dxRow[10][2], *lStorm, *wifiIcon, *lPlace[8], *lKp, *lFlare, *lDig[4], *ticks, *lLeft, *lEnd, *lNow, *preset[10], *tmKey[4], *chart, *globe, *lWarn, *lGrey;
     int wifiLevel; char place[7]; // locator en cours de reglage
     Gps gps; uint32_t gpsTick, gpsAsk, gpsNew, gpsSent; char gpsSeen[7]; uint8_t gpsState; // carre releve depuis gpsNew
     Dx shown[5]; uint8_t shownN; // DX affiches
-    char clockText[8], bellText[8];
+    char clockText[8], bellText[8], timerText[8];
 
     Node *find(uint32_t n);
     const char *nameOf(uint32_t n, char *out, size_t len);
@@ -123,7 +157,8 @@ class RadioFace
     lv_color_t lum(void);
     int unread(void);
     bool opt(int m, int l, int v) const { return cfg.o[m][l] == v; }
-    bool isNight(void);
+    bool isNight(void) { return isNight(host->now()); }
+    bool isNight(uint32_t t);
     bool isDaylight(void);
     bool weatherOn(void);
     bool isRobot(const Msg &m);
@@ -141,19 +176,57 @@ class RadioFace
     void infoText(int k, char *name, char *val);
     float meterPos(void);
     void bHome(void); void bNight(void); void bRead(void); void bMessages(void); void bWrite(void);
-    void bStations(void); void bRadio(void); void bHelp(void); void radioFresh(void); void radioTexts(void); void stormText(char *s, uint32_t &col); void bSettings(int m); void tabs(int m); void bWeather(void); void bAlarm(void); void bRing(void); void bPlace(void); void bApp(void); void card(lv_obj_t *p, int y, int i); void placeTexts(void); void transmit(double la, double lo); void gpsLoop(uint32_t ms); bool gpsLive(void) { return gpsTick && lv_tick_get() - gpsTick < 10000; }
+    void bStations(void); void bRadio(void); void bHelp(void); void radioFresh(void); void radioTexts(void); void stormText(char *s, uint32_t &col); void bSettings(int m); void tabs(int m); void bWeather(void); void bAlarm(void); void bRing(void); void bPlace(void); void bApp(void); void bTimer(void); void card(lv_obj_t *p, int y, int i); void placeTexts(void); void transmit(double la, double lo); void gpsLoop(uint32_t ms); bool gpsLive(void) { return gpsTick && lv_tick_get() - gpsTick < 10000; }
     lv_color_t tone(const Msg &m);
     Node *gateway(void); int source(double &la, double &lo); // 0 rien, 1 attente, 2 position connue
-    void ring(void); void ringEnd(bool again); void ringLoop(uint32_t ms); void bell(char *out);
+    bool timerOn(void) const { return tim.state && !tmWait; }
+    bool timerRuns(void) const { return !tmWait && (tim.state == T_RUN || tim.state == T_PAUSE); }
+    int timerLook(void) const;
+    void timerGo(uint32_t secs); void timerState(int s); void timerAdd(int s); bool timerCan(int s) const; void timerTexts(void); void timerSec(uint32_t n); void timerRow(lv_obj_t *p, int x, int y, int w, lv_color_t c); void swipe(void); void dots(lv_obj_t *p, int y);
+    // FacePages.cpp : meteo des antennes, alerte, carte du jour et de la nuit
+    int tour(View *v) const;
+    int dxFive(void) const { return dxCount < 5 ? dxCount : 5; }
+    int fcSlotOf(uint32_t t) const { return fc.n && t >= fc.t0 ? (int)((t - fc.t0) / 3600) : -1; }
+    uint32_t fcTime(int i) const { return fc.t0 + i * 3600; }
+    static bool sheet(View v) { return v == Home || v == Timer || page(v); } // pages a glisser
+    static bool page(View v) { return v == Forecasts || v == World || v == Iss || v == Contests; }
+    bool stays(void) const { return gd.stay && page(view); }
+    View day(void) const { return gd.stay && page(rest) ? rest : Home; } // page a retrouver apres la nuit, un message ou une sonnerie
+    const char *fcWait(void); void bForecast(void); void bWorld(void); void bGuard(void); void bWarn(void);
+    void when(uint32_t t, char *o, bool shortly = false); bool warnLine(char *o, size_t n, bool shortly); uint32_t windTone(int g) const;
+    int strong(void) const { return gd.gust ? gd.gust : 80; } // vent fort : le seuil choisi, sinon 80 km/h
+    uint32_t due(uint32_t t);
+    void watch(void); void guardLoop(uint32_t ms); void guardAct(int c); void guardSave(void); void warn(uint8_t what, bool test); void warnText(char *a, char *b, size_t n, bool full = false); void seen(void); void guardName(char *o);
+    void worldTexts(void); int dxNow(void); void spot(int la, int lo, int &x, int &y) const; double sunUp(uint32_t t, double la, double lo);
+    bool globeReady(uint32_t n); bool mapBase(lv_layer_t *l, const lv_area_t &a, uint32_t n); void mapHome(lv_layer_t *l, const lv_area_t &a); void mapEdge(lv_layer_t *l, const lv_area_t &a);
+    void corner(const char *icon, const char *s, bool on, View v); lv_obj_t *panel(int y, int h);
+    // FaceMore.cpp : passages de l'ISS et concours
+    Orbit orb; PassFinder seek; Pass pass[PassFinder::MAX]; int passes; bool seeking; uint32_t seekAt; double seekLa, seekLo; // seek : recherche en cours ; seekAt : heure ou elle a commence
+    Look live; bool liveOk; uint32_t issTick, issPick, issAuto, issMin; uint8_t issTries; bool issUp, issRun, issFill; View issFrom; // live : la station en ce moment ; issPick : lever du passage choisi ; issUp : montrer le ciel, sinon la carte ; issRun : passage en cours ; issFill : premiere recherche, passages montres a mesure ; issAuto : page ouverte par l'alerte, coucher de ce passage ; issFrom : page d'ou on a ouvert les reglages
+    struct { uint32_t min; int16_t la, lo; } trail[128]; // trace au sol, minute par minute
+    struct { int16_t x, y; bool eye; } arc[17]; uint32_t arcOf; // passage dessine dans le ciel
+    enum { MAXCT = 40 }; struct { uint8_t i; uint32_t a, b; } ct[MAXCT]; int cts; uint32_t ctMin; int16_t ctPick; // concours en cours puis a venir
+    lv_obj_t *issMap, *issSky, *lIss[20], *lCt[7];
+    bool issWanted(void) const { return gd.pages & 8 || ex.warn || view == Iss; }
+    bool issHold(void); int passNow(uint32_t n) const; bool passFits(const Pass &p) const; const char *issWait(void);
+    void issLoop(void); void issSecond(uint32_t ms, uint32_t n); void issNow(uint32_t n); void issName(char *o); void issTexts(bool all); void issArc(const Pass *p); void bIss(void); void bIssSet(void);
+    void ctList(uint32_t n); void ctTexts(bool all); void ctName(char *o); void bContests(void); void bContestSet(void);
+    void moreAct(int c); void moreSave(void); void chips(int y, const char *label, const char *const *t, int code, uint32_t on);
+    static void drawIssMap(lv_event_t *e); static void drawIssSky(lv_event_t *e);
+    static void drawChart(lv_event_t *e); static void drawGlobe(lv_event_t *e); static void onGlobe(lv_event_t *e); static void drawWarn(lv_event_t *e);
+    void ring(bool timer); void ringEnd(bool again, uint32_t more = 0); void ringLoop(uint32_t ms); void bell(char *out);
     lv_obj_t *box(lv_obj_t *p, int x, int y, int w, int h, uint32_t col, int r);
     lv_obj_t *text(lv_obj_t *p, int x, int y, int w, const lv_font_t *f, lv_color_t c, const char *s, lv_text_align_t a = LV_TEXT_ALIGN_LEFT);
     lv_obj_t *key(lv_obj_t *p, int x, int y, int w, int h, const char *s, int code, const lv_font_t *f, bool on = false);
-    lv_obj_t *title(const char *t, View back = Home);
+    lv_obj_t *title(const char *t, int back = Home); // back : page, ou code d'action
+    void lit(lv_obj_t *k, bool on);
     static void onClick(lv_event_t *e);
     static void onHold(lv_event_t *e);
     static void onStep(lv_event_t *e);
     static void onLevel(lv_event_t *e);
     static void onPlace(lv_event_t *e);
+    static void onTimer(lv_event_t *e);
+    static void drawTicks(lv_event_t *e);
     static void drawWifi(lv_event_t *e);
     static void onKey(lv_event_t *e);
     static void drawDigits(lv_event_t *e);

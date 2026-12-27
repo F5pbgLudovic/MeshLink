@@ -64,7 +64,12 @@ struct Windows : Platform {
     bool get(const std::string &url, std::string &out) override
     {
         out.clear();
-        return webRead(wide(url), [&](const char *b, size_t n) { out.append(b, n); return out.size() < 500000; }) == 200 && !out.empty();
+        const int code = webRead(wide(url), [&](const char *b, size_t n) { out.append(b, n); return out.size() < 500000; });
+        if (code != 200) { // le nom du serveur seulement : l'adresse complete contient la position
+            const size_t a = url.find("//") + 2;
+            appLog(("reponse " + std::to_string(code) + " de " + url.substr(a, url.find('/', a) - a)).c_str());
+        }
+        return code == 200 && !out.empty();
     }
     NOTIFYICONDATAW icon(UINT flags)
     {
@@ -305,6 +310,7 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l)
         if (w == VK_F12 && quiet) { picture(wide(os.dir) + L"vue.bmp"); return 0; } // essais (/local) : image de la page
         if (w == VK_ESCAPE) { if (full && face->current() == RadioFace::Home) Windows::setSize(prefs.step, false); else face->back(); return 0; }
         if (w == 'V' && GetKeyState(VK_CONTROL) < 0) os.paste();
+        if ((w == VK_LEFT || w == VK_RIGHT) && !(l >> 30 & 1)) { lv_display_trigger_activity(nullptr); face->turn(w == VK_RIGHT); } // horloge, minuteur, meteo, carte
         return 0;
     case WM_CHAR: {
         static wchar_t high;
@@ -470,10 +476,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int)
     if (!photo.empty()) { // sans fenetre visible
         drawResize(prefs.step, tall);
         const struct { RadioFace::View v; const wchar_t *n; } P[] = {{RadioFace::Home, L"accueil"}, {RadioFace::Messages, L"messages"}, {RadioFace::Write, L"ecrire"}, {RadioFace::Stations, L"stations"}, {RadioFace::Radio, L"radio"}, {RadioFace::App, L"application"},
-            {RadioFace::Set1, L"reglages1"}, {RadioFace::Set2, L"reglages2"}, {RadioFace::Set4, L"reglages4"}, {RadioFace::Set5, L"reglages5"}, {RadioFace::Alarm, L"reveil"}, {RadioFace::Help, L"comprendre"}, {RadioFace::Place, L"position"}, {RadioFace::Weather, L"meteo"}, {RadioFace::Night, L"nuit"}};
+            {RadioFace::Set1, L"reglages1"}, {RadioFace::Set2, L"reglages2"}, {RadioFace::Set3, L"reglages3"}, {RadioFace::Set4, L"reglages4"}, {RadioFace::Set5, L"reglages5"}, {RadioFace::Alarm, L"reveil"}, {RadioFace::Timer, L"minuteur"}, {RadioFace::Forecasts, L"previsions"}, {RadioFace::World, L"carte"}, {RadioFace::Guards, L"alerte"}, {RadioFace::Iss, L"iss"}, {RadioFace::IssSet, L"iss-alerte"}, {RadioFace::Contests, L"concours"}, {RadioFace::ContestSet, L"concours-choix"}, {RadioFace::Help, L"comprendre"}, {RadioFace::Place, L"position"}, {RadioFace::Weather, L"meteo"}, {RadioFace::Night, L"nuit"}};
         for (auto &q : P) {
             face->show(q.v);
-            for (int i = 0; i < 30; i++) { appLoop(); if (q.v == RadioFace::Home) Sleep(50); }
+            for (int i = 0; i < 30; i++) { appLoop(); if (q.v == RadioFace::Home || q.v == RadioFace::Iss) Sleep(50); }
             lv_refr_now(nullptr);
             picture(photo + L"\\" + q.n + L".bmp");
         }
@@ -517,10 +523,14 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int)
             const std::string t = updateText();
             if (t != shown) { shown = t; if (face->current() == RadioFace::App) face->show(RadioFace::App); }
             const int v = face->current(), ready = updateReady(); // 1 : au bon moment, 2 : demandee
-            const int64_t next = face->nextAlarm();
-            if (!anew && (ready == 2 || (ready == 1 && !os.foreground())) && !paramsState() && v != RadioFace::Ring && v != RadioFace::Write && !face->snoozed() && (!next || next - time(nullptr) > 120)) { anew = true; DestroyWindow(win); continue; }
+            const int64_t next = face->nextRing();
+            if (!anew && (ready == 2 || (ready == 1 && !os.foreground())) && !paramsState() && v != RadioFace::Ring && v != RadioFace::Warn && v != RadioFace::Write && !face->snoozed() && (!next || next - time(nullptr) > 120)) { anew = true; DestroyWindow(win); continue; }
         }
         appLoop();
+        static bool rang = false; // la sonnerie s'entend, mais la fenetre est cachee ou derriere une autre
+        const bool rings = face->current() == RadioFace::Ring;
+        if (rings && !rang && !os.foreground()) os.bubble(face->timerRings() ? L"Minuteur terminé" : L"Réveil", L"Cliquez ici pour ouvrir MeshLink et l'arrêter.");
+        rang = rings;
         if (who && mesh.state == Mesh::Connected) {
             const std::string x = utf8(text);
             if (mesh.sendText(true, who, 0, x.c_str())) face->message(mesh.me, who, 0, (uint32_t)time(nullptr), x.c_str(), false);

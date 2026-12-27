@@ -5,7 +5,7 @@ get_filename_component(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../../../../../.. ABSOLU
 file(GLOB_RECURSE LV ${LVGL_DIR}/src/*.c)
 list(FILTER LV EXCLUDE REGEX nuttx)
 file(GLOB CORE CONFIGURE_DEPENDS ${ROOT}/app/core/*.c ${ROOT}/app/core/*.cpp ${ROOT}/firmware/radioface/*.c)
-add_library(meshlink SHARED main.cpp ${ROOT}/firmware/radioface/RadioFace.cpp ${CORE} ${LV})
+add_library(meshlink SHARED main.cpp ${ROOT}/firmware/radioface/RadioFace.cpp ${ROOT}/firmware/radioface/FacePages.cpp ${ROOT}/firmware/radioface/FaceMore.cpp ${CORE} ${LV})
 target_include_directories(meshlink PRIVATE ${ROOT}/app/core ${LVGL_DIR} ${LVGL_DIR}/src ${ROOT}/firmware/radioface)
 target_compile_definitions(meshlink PRIVATE LV_CONF_INCLUDE_SIMPLE FONT_DIR="${ROOT}/app/core/fonts")
 target_compile_options(meshlink PRIVATE -O2 -w -fvisibility=hidden -ffunction-sections -fdata-sections)

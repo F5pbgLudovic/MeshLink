@@ -11,15 +11,24 @@
 enum { WX_CLEAR, WX_PARTLY, WX_CLOUD, WX_FOG, WX_RAIN, WX_SNOW, WX_STORM, WX_KINDS };
 enum { WX_METNO = 4, WX_METAR = 5, WX_SERVERS = 6 };
 
+// Modeles d'Open-Meteo, pour les quatre premiers serveurs
+static inline const char *wxModel(int m)
+{
+    static const char *M[4] = {"meteofrance_seamless", "ecmwf_ifs025", "icon_seamless", "ukmo_seamless"};
+    return M[m & 3];
+}
+static inline int wxKind(int w) // code OMM
+{
+    return w <= 1 ? WX_CLEAR : w == 2 ? WX_PARTLY : w == 3 ? WX_CLOUD : w <= 48 ? WX_FOG : w >= 95 ? WX_STORM : (w >= 71 && w <= 77) || w == 85 || w == 86 ? WX_SNOW : WX_RAIN;
+}
 // Position arrondie au centieme de degre (environ 1 km) avant l'envoi
 static inline void wxUrl(int server, double la, double lo, char *o, size_t n)
 {
-    static const char *M[4] = {"meteofrance_seamless", "ecmwf_ifs025", "icon_seamless", "ukmo_seamless"};
     if (server == WX_METNO) snprintf(o, n, "https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=%.2f&lon=%.2f", la, lo);
     else if (server == WX_METAR)
         snprintf(o, n, "https://aviationweather.gov/api/data/metar?bbox=%.2f,%.2f,%.2f,%.2f&format=json", la - 1, lo - 1.5, la + 1, lo + 1.5);
     else
-        snprintf(o, n, "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&current=temperature_2m,weather_code&models=%s", la, lo, M[server & 3]);
+        snprintf(o, n, "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&current=temperature_2m,weather_code&models=%s", la, lo, wxModel(server));
 }
 static inline bool wxNumber(const char *s, const char *end, const char *k, float &v)
 {
@@ -36,9 +45,7 @@ static inline bool wxParse(int server, const char *s, double la, double lo, uint
         float c;
         s = strstr(s, "\"current\":{");
         if (!wxNumber(s, nullptr, "\"temperature_2m\":", temp) || !wxNumber(s, nullptr, "\"weather_code\":", c)) return false;
-        int w = (int)c; // code OMM
-        kind = w <= 1 ? WX_CLEAR : w == 2 ? WX_PARTLY : w == 3 ? WX_CLOUD : w <= 48 ? WX_FOG : w >= 95 ? WX_STORM
-               : (w >= 71 && w <= 77) || w == 85 || w == 86 ? WX_SNOW : WX_RAIN;
+        kind = wxKind((int)c);
         return true;
     }
     if (server == WX_METNO) { // une ligne par heure : prendre l'heure en cours
@@ -95,4 +102,91 @@ static inline bool wxParse(int server, const char *s, double la, double lo, uint
         p = e;
     }
     return best < 1e9f;
+}
+
+// ---------------------------------------------------------------- previsions heure par heure, par Open-Meteo
+// Une case par heure, de 24 h avant a 95 h apres. gust, rain et kind valent pour l'heure qui commence a t0 + case x 3600
+enum { FC_MAX = 120 };
+struct FcHour { int8_t temp; uint8_t gust, rain, kind, dir; }; // °C ; km/h ; dixiemes de mm ; WX_ ; d'ou vient le vent, en seiziemes de tour. 255, ou -128 pour temp : inconnu
+struct Forecast { uint32_t t0; uint8_t n, model; FcHour h[FC_MAX]; };
+
+static inline int fcModel(int server) { return server < WX_METNO ? server : 1; } // MET Norway et METAR n'annoncent pas les rafales : ECMWF
+static inline void fcUrl(int server, double la, double lo, char *o, size_t n) // au moins 330 octets
+{
+    snprintf(o, n, "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&hourly=temperature_2m,precipitation,weather_code,wind_gusts_10m,wind_direction_10m,cape&models=%s&past_hours=24&forecast_hours=97&timeformat=unixtime&wind_speed_unit=kmh", la, lo, wxModel(fcModel(server)));
+}
+// Les modeles n'annoncent presque jamais l'orage par leur code. Indice retenu : de la pluie, et assez d'energie dans l'air (CAPE, J/kg)
+// dans les trois heures d'avant. Seuils cales sur les orages releves par huit aerodromes francais pendant les etes 2025 et 2026. D'octobre a mars, les averses
+// sont frequentes et les orages rares : seuils plus severes, cales sur l'hiver 2025-2026 a Brest, Bordeaux, Paris et Marseille, sans le code du modele
+static const struct { uint16_t cape; uint8_t rain; } FC_STORM[2][4] = {{{300, 1}, {500, 1}, {150, 1}, {500, 5}}, {{450, 10}, {500, 1}, {250, 1}, {500, 5}}}; // pluie en dixiemes de mm
+static inline bool fcCold(uint32_t t, float lat) // saison froide, hors des tropiques
+{
+    const int n = ((int)(t / 86400) - 19723 + 1461) % 1461, d = n < 366 ? n - 1 : (n - 366) % 365; // 19723 : 1er janvier 2024, bissextile
+    const bool cold = d < 90 || d >= 273;
+    return lat > 30 ? cold : lat < -30 && !cold;
+}
+static inline bool fcParse(const char *s, int server, Forecast &f)
+{
+    static const char *K[6] = {"\"temperature_2m\":[", "\"wind_direction_10m\":[", "\"wind_gusts_10m\":[", "\"precipitation\":[", "\"weather_code\":[", "\"cape\":["};
+    const char *l = strstr(s, "\"latitude\":");
+    const float lat = l ? strtof(l + 11, nullptr) : 45;
+    s = strstr(s, "\"hourly\":{");
+    const char *t = s ? strstr(s, "\"time\":[") : nullptr;
+    if (!t) return false;
+    f.t0 = strtoul(t + 8, nullptr, 10);
+    if (f.t0 < 1700000000 || f.t0 % 3600) return false;
+    f.model = fcModel(server);
+    f.n = 0;
+    uint8_t cape[FC_MAX + 1]; // par pas de 25 J/kg
+    memset(cape, 0, sizeof(cape));
+    for (int i = 0; i < FC_MAX; i++) f.h[i] = {-128, 255, 255, 255, 255};
+    for (int k = 0; k < 6; k++) {
+        const char *p = strstr(s, K[k]);
+        if (!p) { if (k == 5) break; return false; }
+        p = strchr(p, '[');
+        for (int i = 0; i <= FC_MAX && p && *p != ']'; i++) {
+            char *e;
+            const float v = strtof(++p, &e);
+            const bool ok = e != p && v > -1000 && v < 100000; // null : inconnu
+            p = strpbrk(e, ",]");
+            if (!ok) continue;
+            const float w = v < 0 ? 0 : v;
+            if (k == 5) cape[i] = w >= 6350 ? 254 : (uint8_t)(w / 25);
+            else if (k < 2) { // valeur au debut de l'heure
+                if (i == FC_MAX) break;
+                if (k) f.h[i].dir = (uint8_t)((int)(w / 22.5f + .5f) & 15);
+                else f.h[i].temp = (int8_t)lroundf(v < -120 ? -120 : v > 120 ? 120 : v);
+            } else if (i) { // valeur de l'heure ecoulee
+                FcHour &h = f.h[i - 1];
+                if (k == 2) { h.gust = w >= 254 ? 254 : (uint8_t)lroundf(w); if (i > f.n) f.n = i; }
+                else if (k == 3) h.rain = w >= 25.4f ? 254 : (uint8_t)lroundf(w * 10);
+                else h.kind = wxKind((int)w);
+            }
+        }
+    }
+    for (int i = 0; i < f.n; i++) {
+        const bool cold = fcCold(f.t0 + i * 3600, lat);
+        const auto &m = FC_STORM[cold][f.model];
+        if (cold && f.h[i].kind == WX_STORM) f.h[i].kind = WX_RAIN;
+        if (f.h[i].rain == 255 || f.h[i].rain < m.rain) continue;
+        for (int j = i > 2 ? i - 2 : 0; j <= i + 1; j++)
+            if (cape[j] * 25 >= m.cape) f.h[i].kind = WX_STORM;
+    }
+    return f.n > 24;
+}
+// Ce qui attend les antennes de l'heure now a la case end : premier episode de rafales d'au moins limit km/h, premier orage, rafale la plus forte. Cases, -1 : rien
+struct FcWatch { int from, to, top, storm, stormTo, best; };
+static inline void fcWatch(const Forecast &f, uint32_t now, int limit, FcWatch &w, int end = FC_MAX)
+{
+    w = {-1, -1, -1, -1, -1, -1};
+    for (int i = now > f.t0 ? (int)((now - f.t0) / 3600) : 0; i < f.n && i < end; i++) {
+        const int g = f.h[i].gust == 255 ? -1 : f.h[i].gust;
+        if (g >= 0 && (w.best < 0 || g > f.h[w.best].gust)) w.best = i;
+        if (limit && g >= limit && (w.from < 0 || i - w.to <= 3)) { // un repit de deux heures ne coupe pas l'episode
+            if (w.from < 0) w.from = w.top = i;
+            w.to = i;
+            if (g > f.h[w.top].gust) w.top = i;
+        }
+        if (f.h[i].kind == WX_STORM && (w.storm < 0 || i - w.stormTo <= 3)) { if (w.storm < 0) w.storm = i; w.stormTo = i; }
+    }
 }

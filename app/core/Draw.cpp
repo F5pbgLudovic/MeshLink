@@ -1,5 +1,6 @@
 // MeshLink - (c) 2026 F5PBG - GPL v3
 #include "Draw.h"
+#include "Edge.h"
 #include "lvgl.h"
 #include "src/core/lv_refr_private.h"
 #include "src/draw/lv_draw_label_private.h"
@@ -27,57 +28,6 @@ typedef std::vector<Loop> Path;
 struct Rect { int x0, y0, x1, y1; }; // x1 et y1 exclus
 static std::vector<float> acc;
 
-static void edge(int w, int h, Pt a, Pt b) // surface signee couverte a droite de l'arete, cumulee ensuite par ligne
-{
-    if (a.y == b.y) return;
-    float dir = 1;
-    if (a.y > b.y) { std::swap(a, b); dir = -1; }
-    if (b.y <= 0 || a.y >= h) return;
-    const float k = (b.x - a.x) / (b.y - a.y);
-    float x = a.x;
-    if (a.y < 0) x -= a.y * k;
-    const int y0 = a.y > 0 ? (int)a.y : 0, y1 = (int)fminf((float)h, ceilf(b.y));
-    for (int y = y0; y < y1; y++) {
-        float *line = &acc[y * (w + 2)];
-        const float dy = fminf((float)(y + 1), b.y) - fmaxf((float)y, a.y), next = x + k * dy, d = dy * dir;
-        float l = fminf(x, next), r = fmaxf(x, next);
-        x = next;
-        if (l >= w) continue;
-        if (r <= 0) { line[0] += d; continue; }
-        if (l < 0 || r > w) { // bord de la zone : par petits pas, les parties hors zone sont rabattues
-            const int n = 8;
-            for (int i = 0; i < n; i++) {
-                float c = l + (r - l) * (i + .5f) / n;
-                if (c < 0) c = 0;
-                if (c >= w) continue;
-                int q = (int)c;
-                float f = c - q;
-                line[q] += d / n * (1 - f);
-                line[q + 1] += d / n * f;
-            }
-            continue;
-        }
-        const float lf = floorf(l);
-        const int i0 = (int)lf, i1 = (int)ceilf(r);
-        if (i1 <= i0 + 1) {
-            const float m = .5f * (l + r) - lf;
-            line[i0] += d - d * m;
-            line[i0 + 1] += d * m;
-        } else {
-            const float s = 1 / (r - l), f0 = l - lf, a0 = .5f * s * (1 - f0) * (1 - f0), f1 = r - i1 + 1, am = .5f * s * f1 * f1;
-            line[i0] += d * a0;
-            if (i1 == i0 + 2) line[i0 + 1] += d * (1 - a0 - am);
-            else {
-                const float a1 = s * (1.5f - f0);
-                line[i0 + 1] += d * (a1 - a0);
-                for (int i = i0 + 2; i < i1 - 1; i++) line[i] += d * s;
-                const float a2 = a1 + (i1 - i0 - 3) * s;
-                line[i1 - 1] += d * (1 - a2 - am);
-            }
-            line[i1] += d * am;
-        }
-    }
-}
 static inline uint32_t mix(uint32_t d, uint32_t c, uint32_t a) // a de 0 a 256
 {
     const uint32_t rb = ((d & 0xff00ff) * (256 - a) + (c & 0xff00ff) * a) >> 8 & 0xff00ff, g = ((d & 0xff00) * (256 - a) + (c & 0xff00) * a) >> 8 & 0xff00;
@@ -99,7 +49,7 @@ static void fill(const Path &p, float ox, float oy, const Rect &clip, uint32_t c
     for (auto &l : p)
         for (size_t i = 0; i < l.size(); i++) {
             const Pt &a = l[i], &b = l[i + 1 < l.size() ? i + 1 : 0];
-            edge(w, h, {a.x + ox - r.x0, a.y + oy - r.y0}, {b.x + ox - r.x0, b.y + oy - r.y0});
+            edge(acc.data(), w, h, a.x + ox - r.x0, a.y + oy - r.y0, b.x + ox - r.x0, b.y + oy - r.y0);
         }
     for (int y = 0; y < h; y++) {
         const float *a = &acc[y * (w + 2)];
@@ -270,7 +220,20 @@ static void run(lv_draw_task_t *t)
         fill({l}, 0, 0, clipNow, rgb(d->color), d->opa / 255.f);
         break;
     }
-    default: break; // la facade n'utilise ni image, ni ombre, ni calque
+    case LV_DRAW_TASK_TYPE_IMAGE: { // la carte du monde, deja calculee a la taille reelle
+        auto *m = (const lv_image_dsc_t *)((lv_draw_image_dsc_t *)t->draw_dsc)->src;
+        if (m->header.cf != LV_COLOR_FORMAT_XRGB8888) break;
+        const uint32_t *p = (const uint32_t *)m->data;
+        const int w = m->header.w, h = m->header.h, rw = r.x1 - r.x0, rh = r.y1 - r.y0;
+        for (int y = clipNow.y0 > r.y0 ? clipNow.y0 : r.y0; y < clipNow.y1 && y < r.y1; y++) {
+            const uint32_t *q = p + (size_t)((y - r.y0) * h / rh) * w;
+            uint32_t *d = &canvas.px[(size_t)y * canvas.size];
+            for (int x = clipNow.x0 > r.x0 ? clipNow.x0 : r.x0; x < clipNow.x1 && x < r.x1; x++) d[x] = q[(x - r.x0) * w / rw];
+        }
+        canvas.dirty = true;
+        break;
+    }
+    default: break; // la facade n'utilise ni ombre, ni calque
     }
 }
 static int32_t evaluate(lv_draw_unit_t *, lv_draw_task_t *t)

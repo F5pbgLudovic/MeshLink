@@ -30,8 +30,8 @@ final class Core {
     static native void touch(int x, int y, boolean down);
     static native boolean back();                    // faux : deja a l'accueil
     static native void run(boolean visible, boolean service);
-    static native long next();                       // prochain reveil, secondes UTC, 0 si aucun
-    static native int state();                       // bits : 1 sonne, 2 rappel attendu, 4 rester relie, 8 ecran allume, 16 relie, 32 mises a jour manuelles, 64 echange de reglages en cours, 128 reglages modifies et pas encore enregistres
+    static native long next();                       // prochain reveil ou fin du minuteur, secondes UTC, 0 si aucun
+    static native int state();                       // bits : 1 sonne, 2 rappel attendu, 4 rester relie, 8 ecran allume, 16 relie, 32 mises a jour manuelles, 64 echange de reglages en cours, 128 reglages modifies et pas encore enregistres, 256 c'est le minuteur qui sonne, 512 l'horloge est affichee
     static native void fill(short[] b);
     static native String journal();
     static native void log(String s);
@@ -53,7 +53,7 @@ final class Core {
         NotificationManager m = app.getSystemService(NotificationManager.class);
         m.createNotificationChannel(new NotificationChannel(MESSAGES, "Messages reçus", NotificationManager.IMPORTANCE_HIGH));
         m.createNotificationChannel(new NotificationChannel(LINK, "Liaison en arrière-plan", NotificationManager.IMPORTANCE_LOW));
-        NotificationChannel a = new NotificationChannel(ALARM, "Réveil", NotificationManager.IMPORTANCE_HIGH);
+        NotificationChannel a = new NotificationChannel(ALARM, "Réveil et minuteur", NotificationManager.IMPORTANCE_HIGH);
         a.setSound(null, null); // la sonnerie est celle de MeshLink
         a.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         m.createNotificationChannel(a);
@@ -62,7 +62,7 @@ final class Core {
     static PendingIntent open() {
         return PendingIntent.getActivity(app, 0, new Intent(app, Main.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE);
     }
-    /** Confie le prochain reveil a Android, qui rouvrira MeshLink a l'heure dite, meme ferme. */
+    /** Confie le prochain reveil, ou la fin du minuteur, a Android, qui rouvrira MeshLink a l'heure dite, meme ferme. */
     static void arm() {
         long n = next();
         if (n == armed) return;
@@ -72,8 +72,8 @@ final class Core {
         if (n == 0) { m.cancel(p); return; }
         try {
             m.setAlarmClock(new AlarmManager.AlarmClockInfo(n * 1000, open()), p);
-            log("reveil confie a Android");
-        } catch (SecurityException e) { log("reveil refuse par Android"); }
+            log("sonnerie confiee a Android");
+        } catch (SecurityException e) { log("sonnerie refusee par Android"); }
     }
 
     // ---- appele par le coeur, depuis ses propres taches
@@ -84,7 +84,7 @@ final class Core {
             c.setConnectTimeout(10000);
             c.setReadTimeout(10000);
             c.setRequestProperty("User-Agent", "MeshLink/" + BuildConfig.VERSION_NAME);
-            if (c.getResponseCode() != 200) return null;
+            if (c.getResponseCode() != 200) { log("reponse " + c.getResponseCode() + " de " + c.getURL().getHost()); return null; } // le nom du serveur seulement : l'adresse complete contient la position
             ByteArrayOutputStream o = new ByteArrayOutputStream();
             byte[] b = new byte[8192];
             try (InputStream i = c.getInputStream()) { for (int n; o.size() < 500000 && (n = i.read(b)) > 0; ) o.write(b, 0, n); }

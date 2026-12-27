@@ -1,4 +1,4 @@
-# MeshLink V1.02
+# MeshLink V1.03
 
 **FR** · [English below](#english)
 
@@ -32,22 +32,49 @@ L'écran s'installe une première fois en USB, depuis l'ordinateur. Le boîtier 
 - **Wi-Fi** : sigle avec le niveau reçu et nom du réseau, en haut à droite. Le sigle est barré quand l'écran n'est pas connecté.
 - **Son à l'arrivée d'un message** : deux notes brèves, à couper dans Réglages > Alertes (son et lumière, son, lumière ou rien). Il se tait pendant les heures de nuit.
 - **Deux réveils** : heure, jours, répétition après 5, 10 ou 15 minutes, sonnerie progressive, forte, en morse (CQ DE et votre indicatif) ou lumière seule. Touchez l'heure pour les régler. L'écran doit rester alimenté et connaître l'heure.
+- **Un minuteur** : glissez le doigt vers la droite sur l'horloge, et vers la gauche pour revenir. Dix durées toutes prêtes, ou la vôtre, en heures et en minutes, jusqu'à 24 heures. Il se met en pause, et sa sonnerie est au choix. Le temps restant s'affiche sur l'horloge, de jour comme de nuit. À la fin, une touche ajoute une minute ou relance la même durée.
+- **Météo des antennes**, avec le Wi-Fi : glissez encore vers la droite, ou touchez le dessin de la météo. Quatre jours de prévisions, heure par heure : température, pluie, vent, rafales et risque d'orage. Touchez un jour pour le détailler.
+- **Alerte de vent et d'orage** : l'écran prévient quelques heures avant des rafales de 50 à 120 km/h, au choix, ou un orage possible, pour abaisser ou débrancher les antennes à temps. Voir [ses réglages et ses limites](#alerte-de-vent-et-dorage).
+- **Carte du jour et de la nuit** : page suivante. Le monde avec la limite entre le jour et la nuit, la ligne grise, votre carré et, avec le Wi-Fi, les derniers DX. Touchez un DX, sur la carte ou dans la liste, pour voir son trajet, sa distance et son cap.
+- **Passages de l'ISS**, avec le Wi-Fi : page suivante. Où se trouve la Station spatiale internationale en ce moment, et ses passages chez vous pendant quatre jours : heure, hauteur, direction, et ceux qui se voient à l'œil nu. Touchez un passage pour voir son trajet dans le ciel et les fréquences des radios de bord, corrigées de l'effet Doppler. Une alerte peut ouvrir cette page 2 à 15 minutes avant un passage ; elle est coupée au départ.
+- **Concours** : dernière page à glisser. Les concours radioamateurs en cours et à venir : temps restant, bandes, modes et ce qu'il faut envoyer. Une centaine de concours français et internationaux, à trier par mode et par bande. Les dates sont calculées d'après la règle de chaque organisateur, sans Internet : vérifiez-les chez lui avant de participer.
 - **La nuit**, l'affichage baisse, passe au rouge ou au bleu, ou s'éteint. Elle commence et finit à l'heure de votre choix. La luminosité se règle sur 20 niveaux, avec un essai de 2 minutes en plein jour, et ne descend jamais à zéro. Un message rallume l'écran de 30 secondes à 10 minutes, ou pas du tout.
-- **Le bouton du dessus** éteint l'écran d'un appui bref et le rallume au suivant. Entre les deux, ni un message, ni le toucher, ni le réveil ne le rallument ; les sons restent actifs.
+- **Le bouton du dessus** éteint l'écran d'un appui bref et le rallume au suivant. Entre les deux, ni un message, ni le toucher, ni une sonnerie ne le rallument ; les sons restent actifs.
 - **Cinq menus de réglages** : Horloge, Style, Alertes, Nuit, Radio.
 - **Rien n'est retiré à Meshtastic** : le bouton « Meshtastic » des réglages ouvre l'interface d'origine complète (nœuds, carte, canaux, outils, paramètres). Un onglet à droite ramène à l'horloge.
 
 ![Styles](docs/ecran-styles.png)
 
+![Minuteur](docs/ecran-minuteur.png)
+
+![Météo des antennes, alerte et carte](docs/ecran-pages.png)
+
+![ISS sur la carte, ISS dans le ciel et concours](docs/ecran-iss-concours.png)
+
 ![Réveil et météo](docs/ecran-reveil.png)
 
 Dans l'interface Meshtastic d'origine, le réglage « Screen Timeout » fixe désormais le délai de retour à l'horloge. Pour remplacer une phrase toute prête, écrivez votre texte puis faites un appui long sur la phrase.
+
+### Alerte de vent et d'orage
+
+Réglages > Alertes > Vent et orage. L'écran prévient 3, 6, 12 ou 24 heures avant, avec le son, la lumière ou les deux. L'alerte reste affichée jusqu'à ce que vous touchiez « Vu », avec trois rappels à dix minutes d'intervalle. Si le vent ou l'orage est prévu pour la nuit, l'écran prévient une heure avant qu'elle commence, ou sonne en pleine nuit si vous préférez. Au départ, il prévient 6 heures avant des rafales de 80 km/h ou un orage possible.
+
+Ce sont des prévisions, renouvelées toutes les heures, et non une détection de la foudre. Les rafales viennent directement du modèle choisi. L'orage est jugé d'après la pluie et l'énergie de l'air, car les modèles l'annoncent rarement eux-mêmes. Voici ce que cela aurait donné en 2025 et 2026, comparé aux relevés d'aérodromes français, avec des prévisions à quelques heures :
+
+| Serveur choisi | Rafales de 80 km/h, de septembre à mai (19 jours, 4 aérodromes) | Orages, de juin à août (186 jours, 8 aérodromes) | Orages, d'octobre à mars (20 jours, 4 aérodromes) |
+|---|---|---|---|
+| Météo-France | 14 jours annoncés, 9 fausses alertes | 60 jours sur 100 annoncés | 6 jours annoncés |
+| ECMWF, MET Norway, METAR | 12 jours annoncés, aucune fausse alerte | 76 sur 100 | 3 |
+| DWD | 17 jours annoncés, 13 fausses alertes | 70 sur 100 | 4 |
+| Met Office | 11 jours annoncés, 12 fausses alertes | 65 sur 100 | 2 |
+
+Pour le vent, la plupart des fausses alertes étaient à moins de 10 km/h du seuil. Pour l'orage, un peu plus d'une alerte sur deux était juste en été ; en hiver, les orages sont rares et mal prévus, avec deux ou trois fausses alertes par saison. À un jour ou plus, toutes ces prévisions sont moins sûres. **Ne comptez pas sur cette seule alerte pour protéger votre matériel.**
 
 ## Le logiciel Windows
 
 ![Appareils](docs/appareils.png)
 
-1. **Appareils** : vissez les antennes LoRa, branchez l'écran et la passerelle en USB. Une passerelle déjà en service peut rester à sa place : MeshLink la trouve sur le réseau local et la règle par Ethernet. MeshLink propose le pilote USB s'il manque, puis installe l'interface de l'écran et le programme du buzzer, qui sert au réveil et aux messages. Si l'écran a déjà Meshtastic avec affichage, ses réglages sont conservés ; sinon son contenu est remplacé, et une sauvegarde complète est possible avant.
+1. **Appareils** : vissez les antennes LoRa, branchez l'écran et la passerelle en USB. Une passerelle déjà en service peut rester à sa place : MeshLink la trouve sur le réseau local et la règle par Ethernet. MeshLink propose le pilote USB s'il manque, puis installe l'interface de l'écran et le programme du buzzer, qui sert au réveil, au minuteur et aux messages. Si l'écran a déjà Meshtastic avec affichage, ses réglages sont conservés ; sinon son contenu est remplacé, et une sauvegarde complète est possible avant.
 2. **Réglages** : indicatif, noms courts, position, réseau, Wi-Fi facultatif. Chaque réglage est relu dans l'appareil après écriture. La position de la passerelle peut être fixe, venir d'un module GPS RAK12500 ajouté dans son boîtier, ou être reçue par Ethernet de l'application Meshtastic.
 3. **Vérification** : Ethernet, serveur Internet, liaison radio dans les deux sens, stations entendues.
 
@@ -61,9 +88,11 @@ Un seul fichier `MeshLink.exe`, pour Windows 10 et 11, sans installation.
 
 ![Ordinateur et téléphone](docs/applications.png)
 
-- **MeshLink PC** (Windows 10 et 11), par le bouton « Ouvrir l'interface » de MeshLink : l'interface de l'écran dans une fenêtre, reliée à la passerelle par Ethernet ou à l'écran en USB. Clavier de l'ordinateur, notifications, taille au choix, premier plan permanent, démarrage avec Windows. MeshLink la range dans `%LOCALAPPDATA%\MeshLink` ; `MeshLinkPC.exe` peut aussi se télécharger seul.
-- **`PhoneMeshLink.apk`** (Android 8 et suivants) : la même interface sur toute la hauteur du téléphone, avec les derniers messages sous le S-mètre. Le téléphone doit être sur le même réseau local (Wi-Fi) que la passerelle ; il n'a pas besoin de l'ordinateur. Il se déconnecte quand on quitte l'application, ou reste relié si on le choisit. Le réveil sonne même application fermée.
+- **MeshLink PC** (Windows 10 et 11), par le bouton « Ouvrir l'interface » de MeshLink : l'interface de l'écran dans une fenêtre, reliée à la passerelle par Ethernet ou à l'écran en USB. Clavier de l'ordinateur, notifications, taille au choix, premier plan permanent, démarrage avec Windows. Le doigt se remplace par la souris, bouton enfoncé ; les flèches gauche et droite du clavier changent aussi de page. Le réveil et le minuteur sonnent tant que le programme est ouvert, même réduit près de l'heure. MeshLink la range dans `%LOCALAPPDATA%\MeshLink` ; `MeshLinkPC.exe` peut aussi se télécharger seul.
+- **`PhoneMeshLink.apk`** (Android 8 et suivants) : la même interface sur toute la hauteur du téléphone, avec les derniers messages sous le S-mètre. Le téléphone doit être sur le même réseau local (Wi-Fi) que la passerelle ; il n'a pas besoin de l'ordinateur. Il se déconnecte quand on quitte l'application, ou reste relié si on le choisit. Le réveil et le minuteur sonnent même application fermée.
 - **Régler le boîtier depuis le téléphone** : Réglages > Application > Régler le boîtier. Indicatif, nom court, réseau, compte Gaulix et position sont écrits, puis relus pour contrôle. Le compte va directement du téléphone au boîtier.
+
+Sur l'ordinateur et le téléphone, l'alerte de vent et d'orage est coupée au départ, pour ne pas sonner en même temps que l'écran. Elle se choisit dans Réglages > Alertes, et ne prévient que si MeshLink PC est ouvert, ou si l'application du téléphone est affichée ou réglée pour rester reliée.
 
 ### Tous les réglages de Meshtastic
 
@@ -103,7 +132,8 @@ Un fichier n'est installé que si son empreinte SHA-256 est celle annoncée par 
 ### Vie privée
 
 - La position est diffusée sur le réseau et peut paraître sur des cartes publiques : indiquez le centre de votre ville ou un locator. Une passerelle qui prend sa position d'un GPS ou de l'application transmet le point exact ou approché, selon la précision réglée pour chaque canal (13 bits, environ 3 km, avec les réglages de MeshLink), et non le centre d'un carré.
-- Avec la météo, l'écran envoie sa position, arrondie à 1 km environ, au serveur choisi. La météo se coupe dans Réglages, Radio.
+- Avec la météo, l'écran, l'ordinateur et le téléphone envoient la position, arrondie à 1 km environ, au serveur choisi. Les prévisions viennent d'Open-Meteo, qui reçoit la même position arrondie. Pour ne rien envoyer : coupez la météo dans Réglages > Radio, masquez la page Météo dans Réglages > Horloge et mettez les deux alertes sur Non.
+- Les passages de l'ISS sont calculés dans l'appareil. L'orbite vient de CelesTrak, ou de l'AMSAT s'il ne répond pas ; votre position ne leur est pas envoyée.
 - Les mots de passe vont directement dans l'appareil. MeshLink ne les affiche pas et ne les écrit ni sur le disque ni dans son journal.
 - Les programmes interrogent GitHub pour les mises à jour, sauf si elles sont manuelles. Ils n'envoient aucune information sur vous ou votre station.
 - MeshLink ne télécharge que des fichiers dont il vérifie l'empreinte SHA-256 : pilote CH340 (catalogue Microsoft), esptool (Espressif), firmware et mises à jour (ce dépôt).
@@ -136,7 +166,7 @@ Licence [GPL v3](LICENSE). Composants tiers : [THIRD-PARTY-NOTICES.md](THIRD-PAR
 
 MeshLink sets up a small, complete **Meshtastic** station from Windows, with no command line: a **Seeed SenseCAP Indicator D1L / D1Pro** touchscreen (LoRa version) running a clock and messaging interface made for radio amateurs, and a **RAK10720 WisMesh Ethernet MQTT Gateway** linking it to the network over the Internet. The user interface is in French.
 
-- **Screen**: clock when idle, incoming messages in full screen with distance and bearing, S-meter, Maidenhead locator, sunrise and sunset, NCDXF beacons, propagation indices with explanations, HF band conditions, NOAA solar storm scales, live Kp and solar flare class, DX spots by band and weather (Wi-Fi), message colours (yellow for you, blue for sent), fixed locator, Grove GPS or the gateway's position (GPS never tried with a real receiver), Wi-Fi level and network name, optional message sound, two alarms with the built-in buzzer, night mode with 20 brightness levels and free start and end times, screen on/off with the top button, five settings menus. The complete original Meshtastic interface stays available from the settings.
+- **Screen**: clock when idle, incoming messages in full screen with distance and bearing, S-meter, Maidenhead locator, sunrise and sunset, NCDXF beacons, propagation indices with explanations, HF band conditions, NOAA solar storm scales, live Kp and solar flare class, DX spots by band and weather (Wi-Fi), message colours (yellow for you, blue for sent), fixed locator, Grove GPS or the gateway's position (GPS never tried with a real receiver), Wi-Fi level and network name, optional message sound, two alarms and a countdown timer (swipe right on the clock) with the built-in buzzer, a weather page for your antennas (four days of hourly wind, gusts, rain and thunderstorm risk, with an alert 3 to 24 hours ahead), a live day and night world map with the grey line, your square and the latest DX spots, an ISS page (live position, passes over your square for four days, naked-eye visibility, Doppler-corrected radio frequencies, optional alert), an amateur radio contest page (running and upcoming contests, bands, modes and what to send), night mode with 20 brightness levels and free start and end times, screen on/off with the top button, five settings menus. The complete original Meshtastic interface stays available from the settings.
 - **Windows program**: finds the devices (the gateway over USB or your local Ethernet network), installs the USB driver if needed, flashes the screen, writes the settings and reads them back, then checks Ethernet, server and radio links. One `.exe`, Windows 10 and 11, which also contains the PC interface.
 - **Install**: download [MeshLink.exe](https://github.com/F5pbgLudovic/MeshLink/releases/latest/download/MeshLink.exe) and, for Android, [PhoneMeshLink.apk](https://github.com/F5pbgLudovic/MeshLink/releases/latest/download/PhoneMeshLink.apk).
 - **Updates**: from the Releases page of this repository, automatic or manual, checked against the SHA-256 digest given by GitHub.

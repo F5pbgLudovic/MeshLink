@@ -102,6 +102,8 @@ struct FaceHost : RadioFace::Host {
     void fetch(bool s, uint8_t d) override { faceNetFetch(s, d); }
     void fetchFlare(void) override { faceNetFlare(); }
     void fetchWeather(int s, double la, double lo, uint32_t t) override { faceNetWeather(s, la, lo, t); }
+    void fetchForecast(int s, double la, double lo) override { faceNetForecast(s, la, lo); }
+    bool fetchIss(void) override { return faceNetIss(); }
     // Le buzzer est commande par le second processeur (firmware/buzzer), par trames COBS sur le port serie 2
     void beep(uint32_t ms, uint16_t hz, uint8_t duty) override
     {
@@ -197,7 +199,7 @@ void TFTView_320x240::faceInit(void)
     a.callback = mlButton;
     a.name = "mlbutton";
     if (esp_timer_create(&a, &tick) == ESP_OK) esp_timer_start_periodic(tick, 10000);
-    ILOG_INFO("MeshLink 1.00: face ready");
+    ILOG_INFO("MeshLink " FACE_VERSION ": face ready");
 }
 void TFTView_320x240::faceLoop(void)
 {
@@ -212,7 +214,7 @@ void TFTView_320x240::faceLoop(void)
                  (unsigned)ESP.getMinFreeHeap(), (unsigned)ESP.getFreePsram(), (unsigned)ESP.getPsramSize(), (unsigned)mlHost.now(), getRTCQuality(), mlClock.n);
         mlHost.note(s);
     }
-    faceNetPoll(mlFace);
+    faceNetPoll(mlFace, configComplete);
     mlHost.gpsPoll(mlFace);
     displaydriver->setScreenTimeout(0); // la facade gere la veille, la duree choisie sert au retour a l'horloge
     if (mlFace->current() != RadioFace::Classic && lv_screen_active() == objects.main_screen) mlFace->show(RadioFace::Home);

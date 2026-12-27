@@ -128,6 +128,10 @@ struct AppHost : RadioFace::Host {
     void fetch(bool s, uint8_t d) override { if (!demo) webFetch((s ? 1 : 0) | (d ? 2 : 0), d); }
     void fetchFlare(void) override { if (!demo) webFetch(8, 0); }
     void fetchWeather(int s, double la, double lo, uint32_t t) override { if (!demo) webWeather(s, la, lo, t); }
+    void fetchForecast(int s, double la, double lo) override { if (!demo) webForecast(s, la, lo); }
+    bool fetchIss(void) override { return demo || webIss(); }
+    float scale(void) override { return canvas.step / 8.f; }
+    void tell(const char *a, const char *b) override { if (!os->foreground()) os->notify(a, b); }
     bool load(const char *n, void *p, size_t k) override
     {
         std::string s;
@@ -148,7 +152,7 @@ struct AppHost : RadioFace::Host {
     void gpsSearch(void) override {}
     void askPosition(uint32_t) override {}
     int button(void) override { return 0; }
-    void note(const char *s) override { if (strncmp(s, "vue ", 4)) appLog(s); }
+    void note(const char *s) override { if (mesh.here || mesh.address == "10.0.2.2" || strncmp(s, "vue ", 4)) appLog(s); } // les changements de page, pendant les essais seulement (/local, ou telephone virtuel)
     bool app(void) override { return true; }
     bool option(int i, Option &o) override { return os->option(i, o); }
     void setOption(int i, int v) override { os->setOption(i, v); }
@@ -209,6 +213,17 @@ static void showDemo(RadioFace *f)
     f->solar = {148, 96, 8, 2, true, {{2, 3, 2, 1}, {3, 3, 2, 1}}}; f->storm = {0, 0, 0, true}; f->flare = {"B6,2", 0}; f->solarTick = f->flareTick = lv_tick_get() | 1;
     f->packet(2, -101, 6.5f, false);
     f->weather({0, 12, 1, true});
+    static const struct { const char *f, *c; int16_t la, lo; const char *at; } X[12] = {{"14,195", "VK9XX", -1050, 10560, "10:20"}, {"21,260", "ZD7BG", -1590, -570, "10:19"}, {"28,495", "PY2ABC", -2350, -4660, "10:17"}, {"7,130", "JA1XYZ", 3570, 13970, "10:16"}, {"50,110", "CT3AA", 3270, -1700, "10:14"}, {"14,022", "ZL2ABC", -4130, 17480, "10:13"},
+        {"18,075", "K1ABC", 4240, -7110, "10:11"}, {"21,020", "KH6XX", 2130, -15780, "10:09"}, {"24,895", "ZS1ABC", -3390, 1840, "10:08"}, {"10,112", "UA0ABC", 5600, 9280, "10:06"}, {"14,240", "TF3XX", 6410, -2190, "10:05"}, {"3,790", "9K2XX", 2930, 4800, "10:02"}};
+    for (auto &x : X) { auto &d = f->dx[f->dxCount++]; strcpy(d.freq, x.f); strcpy(d.call, x.c); strcpy(d.at, x.at); d.lat = x.la; d.lon = x.lo; }
+    Forecast w = {t / 3600 * 3600 - 86400, FC_MAX, 0, {}}; // une tempete demain soir, suivie d'averses
+    for (int i = 0; i < FC_MAX; i++) {
+        const float x = (i - 58) / 5.f, front = expf(-x * x / 2), day = sinf((i - 23) * .2618f), rain = front > .35f ? front * 34 * (1 + .6f * sinf(i * 1.9f)) : i % 31 > 26 ? 4 : 0;
+        w.h[i] = {(int8_t)lroundf(9 + 3.5f * day - x * .4f * front), (uint8_t)fmaxf(26 + 9 * sinf(i * .23f) + 6 * day, front * 97), (uint8_t)rain, (uint8_t)(i > 54 && i < 59 ? WX_STORM : rain > 0 ? WX_RAIN : i % 17 < 6 ? WX_CLOUD : i % 17 < 11 ? WX_PARTLY : WX_CLEAR), (uint8_t)((int)(8.5f + i * .06f) & 15)};
+    }
+    f->forecast(w);
+    Orbit o;
+    if (orbitRead("1 25544U 98067A   26360.66968306  .00005637  00000+0  10664-3 0  9991\n2 25544  51.6322  67.3895 0006566 170.3643 189.7473 15.50007816601599\n", 25544, t, o)) f->orbit(o);
 }
 void appFiles(Platform *p, bool d)
 {

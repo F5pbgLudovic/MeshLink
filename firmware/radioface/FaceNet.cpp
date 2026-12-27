@@ -1,14 +1,15 @@
 // MeshLink - (c) 2026 F5PBG - GPL v3
-// Donnees publiques : hamqsl.com (N0NBH), swpc.noaa.gov (tempetes), dxsummit.fi et serveurs meteo (Weather.h).
+// Donnees publiques : hamqsl.com (N0NBH), swpc.noaa.gov (tempetes), dxsummit.fi, orbite de l'ISS (celestrak.org, sinon amsat.org) et serveurs meteo (Weather.h).
 // Seule la position arrondie a 1 km environ part vers le serveur meteo choisi.
 #if defined(ARDUINO_ARCH_ESP32)
 #include "FaceNet.h"
-#include "RadioData.h"
-#include "Weather.h"
+#include "Spots.h"
 #include "util/ILog.h"
 #include <HTTPClient.h>
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
+#include <esp_heap_caps.h>
+#include <mbedtls/platform.h>
 
 int faceNetWifi(void)
 {
@@ -18,23 +19,35 @@ int faceNetWifi(void)
 }
 static RadioFace::Solar sSolar;
 static RadioFace::Storm sStorm;
-static RadioFace::Dx sDx[5];
-static volatile uint8_t sCount, sWant, sBands, sGotBands;
-static volatile bool sBusy, sGotSolar, sGotDx, sGotWx, sGotStorm, sGotFlare;
+static RadioFace::Dx sDx[RadioFace::MAXDX];
+static Forecast sFc;
+static Orbit sOrb;
+static volatile uint8_t sCount, sWant, sRun, sBands, sGotBands; // sRun : demandes en route
+static volatile bool sBusy, sGotSolar, sGotDx, sGotWx, sGotStorm, sGotFlare, sGotFc, sGotOrb;
 static RadioFace::Flare sFlare;
 static RadioFace::Wx sWx;
 static volatile int sServer;
 static double sLat, sLon;
 static uint32_t sNow;
 
+// Les gros tampons du chiffrement vont dans la grande memoire : l'interne, comptee, sert a tout l'appareil. Les petits, tres sollicites par les calculs, y restent
+static void *roomy(size_t n, size_t size)
+{
+    void *p = n * size >= 1024 ? heap_caps_calloc(n, size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) : nullptr;
+    return p ? p : heap_caps_calloc(n, size, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+}
 // head > 0 : ne lire que le debut de la reponse
 static bool get(const char *url, String &out, size_t head = 0)
 {
+    for (int i = 0; ESP.getFreeHeap() < 60000; i++) { // une demande en prend une bonne partie, pendant une seconde
+        if (i == 40) { ILOG_WARN("MeshLink: memoire interne trop basse pour Internet : %u", (unsigned)ESP.getFreeHeap()); return false; }
+        vTaskDelay(250);
+    }
     WiFiClientSecure c;
     c.setInsecure(); // donnees publiques, sans secret
     c.setTimeout(10);
     HTTPClient h;
-    h.setUserAgent("MeshLink/1.00");
+    h.setUserAgent("MeshLink/" FACE_VERSION);
     h.setTimeout(10000);
     if (!h.begin(c, url)) return false;
     if (head) h.useHTTP10(true); // reponse d'un seul tenant
@@ -64,21 +77,24 @@ static int tag(const String &s, const char *t)
 }
 static void job(void *)
 {
+    mbedtls_platform_set_calloc_free(roomy, heap_caps_free);
     while (sWant) {
         uint8_t w = sWant;
+        sRun = w;
         sWant = 0;
         String s;
         if ((w & 1) && !sGotSolar && get("https://www.hamqsl.com/solarxml.php", s)) {
             sSolar = {tag(s, "solarflux"), tag(s, "sunspots"), tag(s, "aindex"), tag(s, "kindex"), true};
             for (int i = 0; i < 8; i++) sSolar.cond[i / 4][i % 4] = hamCond(s.c_str(), i % 4, i > 3);
-            sGotSolar = sSolar.sfi > 0;
+            ILOG_INFO("MeshLink: indices %s, SFI %d K %d", sSolar.k < 0 ? "illisibles" : sSolar.sfi > 0 ? "lus" : "lus sauf le SFI", sSolar.sfi, sSolar.k);
+            sGotSolar = sSolar.k >= 0;
         }
         s = "";
         if ((w & 1) && !sGotStorm && get("https://services.swpc.noaa.gov/products/noaa-scales.json", s)) {
             int g = noaaScale(s.c_str(), 'G'), r = noaaScale(s.c_str(), 'R'), x = noaaScale(s.c_str(), 'S');
             if (g >= 0 && r >= 0 && x >= 0) { sStorm = {g, x, r, true}; sGotStorm = true; }
+            ILOG_INFO("MeshLink: tempetes G%d S%d R%d", g, x, r);
         }
-        if (w & 1) ILOG_INFO("MeshLink: indices %d, SFI %d K %d ; tempetes %d, G%d S%d R%d", (int)sGotSolar, sSolar.sfi, sSolar.k, (int)sGotStorm, sStorm.g, sStorm.s, sStorm.r);
         s = "";
         if ((w & 8) && !sGotFlare && get("https://services.swpc.noaa.gov/json/goes/primary/xray-flares-latest.json", s)) {
             sFlare.rank = flareClass(s.c_str(), sFlare.cls);
@@ -87,34 +103,10 @@ static void job(void *)
         }
         s = "";
         uint8_t want = sBands;
-        String u = "https://www.dxsummit.fi/api/v1/spots?limit=25&include=";
-        static const char *B[4] = {"HF", "50MHz", "VHF", "UHF"};
-        for (int i = 0, k = 0; i < 4; i++)
-            if (want >> i & 1) { if (k++) u += ","; u += B[i]; }
-        if ((w & 2) && !sGotDx && get(u.c_str(), s)) {
-            int n = 0, p = 0;
-            while (n < 5 && (p = s.indexOf('{', p)) >= 0) {
-                int e = s.indexOf('}', p);
-                if (e < 0) break;
-                String o = s.substring(p, e);
-                p = e;
-                int f = o.indexOf("\"frequency\":"), c = o.indexOf("\"dx_call\":");
-                if (f < 0 || c < 0) continue;
-                int q = o.indexOf('"', c + 10);
-                int z = o.indexOf('"', q + 1);
-                if (q < 0 || z < 0) continue;
-                String v = o.substring(f + 12);
-                v.replace("\"", "");
-                v.trim();
-                float mhz = v.toFloat() / 1000;
-                int bd = hamBand(mhz);
-                if (bd < 0 || !(want >> bd & 1)) continue;
-                snprintf(sDx[n].freq, sizeof(sDx[n].freq), "%.3f", mhz);
-                for (char *k = sDx[n].freq; *k; k++)
-                    if (*k == '.') *k = ',';
-                strlcpy(sDx[n].call, o.substring(q + 1, z).c_str(), sizeof(sDx[n].call));
-                n++;
-            }
+        char u[340];
+        dxUrl(want, u, sizeof(u));
+        if ((w & 2) && !sGotDx && get(u, s)) {
+            const int n = dxParse(s.c_str(), want, sDx);
             sCount = n;
             sGotBands = want;
             sGotDx = true;
@@ -122,7 +114,6 @@ static void job(void *)
         }
         s = "";
         if ((w & 4) && !sGotWx) {
-            char u[200];
             int v = sServer;
             wxUrl(v, sLat, sLon, u, sizeof(u));
             RadioFace::Wx x = {v, 0, 0, false};
@@ -134,14 +125,29 @@ static void job(void *)
                 sGotWx = true;
             }
         }
+        s = "";
+        if ((w & 16) && !sGotFc) {
+            const int v = sServer;
+            fcUrl(v, sLat, sLon, u, sizeof(u));
+            sGotFc = get(u, s) && fcParse(s.c_str(), v, sFc);
+            ILOG_INFO("MeshLink: previsions %d : %d octets, %s", v, (int)s.length(), sGotFc ? "lues" : "echec");
+        }
+        for (int i = 0; i < 2 && (w & 32) && !sGotOrb; i++) { // CelesTrak, sinon l'AMSAT
+            s = "";
+            const bool ok = get(i ? "https://www.amsat.org/tle/current/nasabare.txt" : "https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE", s) && orbitRead(s.c_str(), 25544, 0, sOrb);
+            ILOG_INFO("MeshLink: orbite de l'ISS, %s : %d octets, %s", i ? "amsat.org" : "celestrak.org", (int)s.length(), ok ? "lue" : "echec");
+            if (ok) sGotOrb = true;
+        }
     }
+    sRun = 0;
     sBusy = false;
     vTaskDelete(nullptr);
 }
+static volatile bool sReady;
 static void start(uint8_t w)
 {
     sWant = sWant | w;
-    if (sBusy || WiFi.status() != WL_CONNECTED) return;
+    if (sBusy || !sWant || !sReady || WiFi.status() != WL_CONNECTED) return; // demande gardee : faceNetPoll la reprend. Au demarrage, le chargement des stations prend lui aussi de la memoire interne
     sBusy = true;
     if (xTaskCreate(job, "meshlink", 12288, nullptr, 1, nullptr) != pdPASS) sBusy = false;
 }
@@ -159,16 +165,37 @@ void faceNetWeather(int server, double lat, double lon, uint32_t now)
     sNow = now;
     start(4);
 }
-void faceNetPoll(RadioFace *f)
+void faceNetForecast(int server, double lat, double lon)
 {
+    sServer = server;
+    sLat = lat;
+    sLon = lon;
+    start(16);
+}
+bool faceNetIss(void) // jamais deux fois : CelesTrak demande de telecharger le moins possible
+{
+    if ((sRun | sWant) & 32) return false;
+    start(32);
+    return true;
+}
+void faceNetPoll(RadioFace *f, bool ready)
+{
+    sReady = ready;
+    if (sWant && !sBusy) start(0);
+    if (sGotFc) {
+        f->forecast(sFc);
+        sGotFc = false;
+    }
+    if (sGotOrb) {
+        f->orbit(sOrb);
+        sGotOrb = false;
+    }
     if (sGotWx) {
         f->weather(sWx);
         sGotWx = false;
     }
     if (sGotSolar) {
-        f->solar = sSolar;
-        f->solarTick = lv_tick_get() | 1;
-        f->fresh = true;
+        f->indices(sSolar);
         sGotSolar = false;
     }
     if (sGotFlare) {

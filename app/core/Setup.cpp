@@ -538,10 +538,13 @@ std::string deviceWrite(Mesh &m, uint32_t who, const std::vector<Change> &l, Dev
         if (cut && ++cuts < 4) { m.log("reglages Meshtastic : coupes par un autre programme, recommences"); turn--; continue; }
         say("Vérification");
         Talk t;
-        if (!reach(m, h, t, 90, a, keys ? 0 : who)) return sent("l'appareil");
-        who = t.me;
-        t.admin(now(), 2);
-        t.askTexts();
+        for (int i = 0; !i || (t.w.closed && i < 3 && h.ask()); i++) { // coupe par un telephone qui s'ouvre : relire
+            if (i) m.log("reglages Meshtastic : verification coupee par un autre programme, recommencee");
+            if (!reach(m, h, t, 90, a, keys && !i ? 0 : who)) return sent("l'appareil");
+            who = t.me;
+            t.admin(now(), 2);
+            t.askTexts();
+        }
         m.address = a;
         lost.clear();
         bool missed = false;

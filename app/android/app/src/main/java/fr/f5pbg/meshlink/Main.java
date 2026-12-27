@@ -5,15 +5,19 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Rect;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.MotionEvent;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.WindowManager;
+import java.util.Collections;
 
 public class Main extends Activity implements SurfaceHolder.Callback {
     private boolean asked;
+    private SurfaceView face;
+    private int edge; // largeur reservee au glissement vers le minuteur, 0 si aucune
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             Core.arm();
@@ -33,7 +37,7 @@ public class Main extends Activity implements SurfaceHolder.Callback {
                 Core.touch((int) e.getX(), (int) e.getY(), a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_MOVE);
             return true;
         });
-        setContentView(v);
+        setContentView(face = v);
     }
     @Override protected void onStart() {
         super.onStart();
@@ -60,6 +64,11 @@ public class Main extends Activity implements SurfaceHolder.Callback {
         if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(ring); setTurnScreenOn(ring); }
         else if (ring) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+        int w = (s & 512) != 0 ? face.getWidth() : 0, k = Math.min(w, face.getHeight());
+        if (Build.VERSION.SDK_INT >= 29 && w != edge) { // sur l'horloge, glisser depuis le bord ouvre le minuteur au lieu de quitter l'application
+            edge = w;
+            face.setSystemGestureExclusionRects(w == 0 ? Collections.emptyList() : Collections.singletonList(new Rect(0, k * 36 / 480, w, k * 240 / 480)));
+        }
         if ((s & 4) != 0) Stay.begin(this);
         if (!asked && ((s & 4) != 0 || Core.next() != 0)) {
             asked = true;
