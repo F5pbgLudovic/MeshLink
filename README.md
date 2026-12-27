@@ -1,4 +1,4 @@
-# MeshLink V1.01
+# MeshLink V1.02
 
 **FR** · [English below](#english)
 
@@ -62,7 +62,7 @@ Un seul fichier `MeshLink.exe`, pour Windows 10 et 11, sans installation.
 ![Ordinateur et téléphone](docs/applications.png)
 
 - **MeshLink PC** (Windows 10 et 11), par le bouton « Ouvrir l'interface » de MeshLink : l'interface de l'écran dans une fenêtre, reliée à la passerelle par Ethernet ou à l'écran en USB. Clavier de l'ordinateur, notifications, taille au choix, premier plan permanent, démarrage avec Windows. MeshLink la range dans `%LOCALAPPDATA%\MeshLink` ; `MeshLinkPC.exe` peut aussi se télécharger seul.
-- **`PhoneMeshLink.apk`** (Android 8 et suivants) : la même interface sur toute la hauteur du téléphone, avec les derniers messages sous le S-mètre. Le téléphone doit être sur le même réseau local (Wi-Fi) que la passerelle. Il se déconnecte quand on quitte l'application, ou reste relié si on le choisit. Le réveil sonne même application fermée.
+- **`PhoneMeshLink.apk`** (Android 8 et suivants) : la même interface sur toute la hauteur du téléphone, avec les derniers messages sous le S-mètre. Le téléphone doit être sur le même réseau local (Wi-Fi) que la passerelle ; il n'a pas besoin de l'ordinateur. Il se déconnecte quand on quitte l'application, ou reste relié si on le choisit. Le réveil sonne même application fermée.
 - **Régler le boîtier depuis le téléphone** : Réglages > Application > Régler le boîtier. Indicatif, nom court, réseau, compte Gaulix et position sont écrits, puis relus pour contrôle. Le compte va directement du téléphone au boîtier.
 
 ### Tous les réglages de Meshtastic
@@ -80,7 +80,9 @@ L'écran garde ses propres réglages : son bouton « Meshtastic » les ouvre.
 
 Réglages > Application règle ce qui est propre à l'ordinateur ou au téléphone.
 
-L'écran, l'ordinateur et le téléphone s'utilisent en même temps. L'écran parle à la passerelle par radio. La passerelle n'accepte qu'un programme à la fois sur le réseau : quand MeshLink PC est ouvert, le téléphone passe par lui (port 4404), sinon il va directement à la passerelle, sans rien régler. Il faut accepter la demande du pare-feu Windows pour les réseaux privés. Si le téléphone ne peut pas joindre l'ordinateur, chacun prend la passerelle à son tour : celui qui l'a perdue la laisse quelques minutes à l'autre, et un appui dans sa fenêtre la reprend. Ce partage ne transmet ni mots de passe ni clés de canaux, mais tout appareil du réseau local peut s'en servir pour lire et envoyer des messages, comme avec la passerelle elle-même. Il se coupe dans Réglages > Application.
+L'écran, l'ordinateur et le téléphone s'utilisent en même temps. L'écran parle à la passerelle par radio. Le téléphone se relie toujours directement à la passerelle, sans dépendre de l'ordinateur. La passerelle n'accepte qu'un programme à la fois sur le réseau : quand les deux applications sont ouvertes, MeshLink PC passe donc par le téléphone (port 4404), puis se relie directement dès que celui-ci se ferme. Il n'y a rien à régler, ni dans les programmes ni dans le pare-feu de Windows.
+
+Ce partage ne transmet ni mots de passe ni clés de canaux, mais tout appareil du réseau local peut s'en servir pour lire et envoyer des messages, comme avec la passerelle elle-même. Il se coupe sur le téléphone, dans Réglages > Application : MeshLink PC attend alors que le téléphone se ferme. Si le réseau empêche l'ordinateur de joindre le téléphone, il lui laisse la passerelle et la redemande de temps en temps.
 
 ## Mises à jour
 
@@ -117,7 +119,7 @@ Le buzzer dépend du second processeur de l'écran. MeshLink remplace son progra
 - Wi-Fi et Bluetooth ne marchent pas ensemble sur l'écran : le Wi-Fi coupe le Bluetooth. La portée LoRa ne change pas.
 - La carte SD de l'écran n'est pas utilisable avec Meshtastic.
 - Le firmware de la passerelle n'est pas modifié.
-- Par Ethernet, la passerelle ne demande aucun mot de passe et les échanges ne sont pas chiffrés : c'est le fonctionnement de Meshtastic. À n'utiliser que sur un réseau local de confiance, sans ouvrir le port 4403 vers Internet. Un seul programme à la fois peut s'y connecter, sauf le partage de MeshLink PC avec le téléphone.
+- Par Ethernet, la passerelle ne demande aucun mot de passe et les échanges ne sont pas chiffrés : c'est le fonctionnement de Meshtastic. À n'utiliser que sur un réseau local de confiance, sans ouvrir le port 4403 vers Internet. Un seul programme à la fois peut s'y connecter ; MeshLink PC et le téléphone se partagent cette place.
 
 ## Compiler
 
@@ -138,7 +140,7 @@ MeshLink sets up a small, complete **Meshtastic** station from Windows, with no 
 - **Windows program**: finds the devices (the gateway over USB or your local Ethernet network), installs the USB driver if needed, flashes the screen, writes the settings and reads them back, then checks Ethernet, server and radio links. One `.exe`, Windows 10 and 11, which also contains the PC interface.
 - **Install**: download [MeshLink.exe](https://github.com/F5pbgLudovic/MeshLink/releases/latest/download/MeshLink.exe) and, for Android, [PhoneMeshLink.apk](https://github.com/F5pbgLudovic/MeshLink/releases/latest/download/PhoneMeshLink.apk).
 - **Updates**: from the Releases page of this repository, automatic or manual, checked against the SHA-256 digest given by GitHub.
-- **PC and phone apps**: MeshLink PC (Windows 10 and 11, opened from MeshLink) and `PhoneMeshLink.apk` (Android 8 or later) show the same interface, linked to the gateway over your local network. Screen, PC and phone work at the same time: the gateway accepts one network client, so the phone goes through the Windows app when it is open (port 4404, trusted networks only). If the phone cannot reach the PC, they take turns, and a tap takes the gateway back.
+- **PC and phone apps**: MeshLink PC (Windows 10 and 11, opened from MeshLink) and `PhoneMeshLink.apk` (Android 8 or later) show the same interface, linked to the gateway over your local network. Screen, PC and phone work at the same time: the phone always connects straight to the gateway and never needs the PC. The gateway accepts one network client, so when both apps are open the Windows app goes through the phone (port 4404, trusted networks only), then connects directly as soon as the phone app closes. Nothing to set up, not even in the Windows firewall.
 - **All Meshtastic settings** of the gateway, on the PC and on the phone (Réglages > Meshtastic): user, device, position, power, LoRa, channels and keys, network, Bluetooth, security, MQTT, telemetry and the other modules, plus reboot, backup, restore and factory reset. Changes are sent together, then read back and checked. Settings list checked for firmware 2.6.11 and 2.7.26.
 - **Networks**: [Gaulix](https://gaulix.fr) (French-speaking network, account needed) or the public Meshtastic server. Region is always EU_868.
 - **Privacy**: your position is public on the network, so enter your town centre or a locator. When the weather is on, the screen sends its position, rounded to about 1 km, to the weather server you choose. Passwords go straight to the device and are never displayed, logged or saved on the computer.

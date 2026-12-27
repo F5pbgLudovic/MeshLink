@@ -19,7 +19,7 @@
 static HWND win;
 static bool full, demo, hidden, quiet;
 static WINDOWPLACEMENT place = {sizeof(place)};
-static struct Prefs { uint32_t magic; int32_t x, y; uint8_t step, front, notes, tray, usb, told, alone, manual; } prefs = {0x4D4C5057, INT32_MIN, 0, 12, 0, 1, 0, 0, 0, 0, 0}; // step x 60 = cote de la fenetre
+static struct Prefs { uint32_t magic; int32_t x, y; uint8_t step, front, notes, tray, usb, told, unused, manual; } prefs = {0x4D4C5057, INT32_MIN, 0, 12, 0, 1, 0, 0, 0, 0, 0}; // step x 60 = cote de la fenetre
 static const wchar_t *RUN = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 
 static std::wstring wide(const std::string &s) { std::wstring w(s.size() + 1, 0); w.resize(MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), &w[0], (int)w.size())); return w; }
@@ -135,13 +135,12 @@ struct Windows : Platform {
     {
         switch (i) {
         case 0: o = {"Appareil relié", {"Boîtier Ethernet", "Écran en USB"}, prefs.usb}; break;
-        case 1: o = {"Partager la liaison avec le téléphone", {"Oui", "Non"}, prefs.alone}; break;
-        case 2: o = {"Toujours au premier plan", {"Oui", "Non"}, !prefs.front}; break;
-        case 3: o = {"Taille de la fenêtre", {"Petite", "Moyenne", "Grande", "Plein écran"}, full ? 3 : prefs.step == 8 ? 0 : prefs.step == 12 ? 1 : prefs.step == 16 ? 2 : -1}; break;
-        case 4: o = {"Message reçu, fenêtre derrière une autre", {"Notification", "Rien"}, !prefs.notes}; break;
-        case 5: o = {"À la fermeture de la fenêtre", {"Quitter", "Rester près de l'heure"}, prefs.tray}; break;
-        case 6: o = {"Démarrer avec Windows", {"Oui", "Non"}, !atStart()}; break;
-        case 7: { static std::string t; t = demo ? "Mises à jour, version " VERSION : updateText(); o = {t.c_str(), {"Automatiques", "Manuelles", "Chercher"}, prefs.manual}; break; }
+        case 1: o = {"Toujours au premier plan", {"Oui", "Non"}, !prefs.front}; break;
+        case 2: o = {"Taille de la fenêtre", {"Petite", "Moyenne", "Grande", "Plein écran"}, full ? 3 : prefs.step == 8 ? 0 : prefs.step == 12 ? 1 : prefs.step == 16 ? 2 : -1}; break;
+        case 3: o = {"Message reçu, fenêtre derrière une autre", {"Notification", "Rien"}, !prefs.notes}; break;
+        case 4: o = {"À la fermeture de la fenêtre", {"Quitter", "Rester près de l'heure"}, prefs.tray}; break;
+        case 5: o = {"Démarrer avec Windows", {"Oui", "Non"}, !atStart()}; break;
+        case 6: { static std::string t; t = demo ? "Mises à jour, version " VERSION : updateText(); o = {t.c_str(), {"Automatiques", "Manuelles", "Chercher"}, prefs.manual}; break; }
         default: return false;
         }
         return true;
@@ -150,13 +149,12 @@ struct Windows : Platform {
     {
         switch (i) {
         case 0: if (prefs.usb != v) { prefs.usb = v; mesh.serial = v != 0; mesh.restart(); } break;
-        case 1: if (prefs.alone != v) { prefs.alone = v; mesh.share = !v; if (!v) mesh.restart(); } break;
-        case 2: setFront(v == 0); break;
-        case 3: setSize(v == 3 ? prefs.step : 8 + 4 * v, v == 3); break;
-        case 4: prefs.notes = v == 0; break;
-        case 5: prefs.tray = v; break;
-        case 7: if (v == 2) { if (!demo) updateNow(); } else { prefs.manual = v; updateAuto = v == 0; } break;
-        case 6: {
+        case 1: setFront(v == 0); break;
+        case 2: setSize(v == 3 ? prefs.step : 8 + 4 * v, v == 3); break;
+        case 3: prefs.notes = v == 0; break;
+        case 4: prefs.tray = v; break;
+        case 6: if (v == 2) { if (!demo) updateNow(); } else { prefs.manual = v; updateAuto = v == 0; } break;
+        case 5: {
             HKEY k;
             if (demo || RegCreateKeyExW(HKEY_CURRENT_USER, RUN, 0, nullptr, 0, KEY_SET_VALUE, nullptr, &k, nullptr)) break;
             wchar_t p[MAX_PATH];
@@ -303,7 +301,7 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l)
     case WM_RBUTTONUP: menu(); return 0;
     case WM_MOUSEWHEEL: appWheel((short)HIWORD(w) / 2); return 0;
     case WM_KEYDOWN:
-        if (w == VK_F11) { os.setOption(3, full ? (prefs.step == 8 ? 0 : prefs.step == 16 ? 2 : 1) : 3); return 0; }
+        if (w == VK_F11) { os.setOption(2, full ? (prefs.step == 8 ? 0 : prefs.step == 16 ? 2 : 1) : 3); return 0; }
         if (w == VK_F12 && quiet) { picture(wide(os.dir) + L"vue.bmp"); return 0; } // essais (/local) : image de la page
         if (w == VK_ESCAPE) { if (full && face->current() == RadioFace::Home) Windows::setSize(prefs.step, false); else face->back(); return 0; }
         if (w == 'V' && GetKeyState(VK_CONTROL) < 0) os.paste();
@@ -395,7 +393,7 @@ static int device(const std::wstring &file, bool all)
     WSAStartup(MAKEWORD(2, 2), &w);
     HANDLE turn = mesh.here ? nullptr : CreateMutexW(nullptr, FALSE, L"Local\\MeshLinkReglage");
     if (turn) Sleep(1500);
-    if (mesh.here) mesh.address = "127.0.0.1";
+    if (mesh.here) mesh.address = "127.0." + std::to_string(mesh.here >> 8 & 255) + ".1";
     std::string r;
     mesh.log = [&](const char *s) { r += std::string("       ") + s + "\r\n"; };
     const int bad = paramsTrial(r, all && mesh.here); // tout modifier : sur un faux appareil seulement
@@ -404,14 +402,14 @@ static int device(const std::wstring &file, bool all)
     return bad;
 }
 // /meshtastic fichier : lit tous les reglages de l'appareil et en reecrit un a l'identique ; avec /local et /tout, sur un faux appareil de ce PC, les modifie tous puis les remet
-// /demo : station fictive ; /reduit : pres de l'heure ; /photo dossier [/haut 930] : image de chaque page ; /diag fichier [/duree secondes] [/prive station texte] : etat apres 45 s, avec un message prive d'essai ; /donnees dossier : autres reglages ; /partage : partage sur ce seul PC ; /local : de meme, sur un autre port, sans chercher ailleurs que sur ce PC, sans son ni notification ; /test fichier : essais internes ; /regler fichier : reecrit a l'identique les reglages de la passerelle ; /depot adresse : faux serveur de mises a jour, sur ce PC ; /telephone : se relie comme le telephone ; /courtoisie secondes : place laissee a un autre programme
+// /demo : station fictive ; /reduit : pres de l'heure ; /photo dossier [/haut 930] : image de chaque page ; /diag fichier [/duree secondes] [/prive station texte] : etat apres 45 s, avec un message prive d'essai ; /donnees dossier : autres reglages ; /local [n.r] : ne sort pas de ce PC (adresse 127.0.n.r, port 4414 pour la liaison pretee), sans son ni notification ; /test fichier : essais internes ; /regler fichier : reecrit a l'identique les reglages de la passerelle ; /depot adresse : faux serveur de mises a jour, sur ce PC ; /telephone : tient le role du telephone, se relie directement et prete sa liaison ; /seul : sans la preter ; /isole : injoignable ; /courtoisie secondes : place laissee a un autre programme
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int)
 {
     int n;
     wchar_t **a = CommandLineToArgvW(GetCommandLineW(), &n);
     std::wstring photo, diag, text, data, trial, same, settings;
     uint32_t who = 0;
-    bool small = false, every = false;
+    bool small = false, every = false, alone = false, apart = false;
     int step = 0, tall = 480;
     DWORD lasts = 45000;
     for (int i = 1; i < n; i++) {
@@ -423,13 +421,14 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int)
         else if (k == L"/prive" && i + 2 < n) { who = wcstoul(a[i + 1], nullptr, 16); text = a[i + 2]; i += 2; }
         else if (k == L"/duree" && i + 1 < n) lasts = _wtoi(a[++i]) * 1000;
         else if (k == L"/haut" && i + 1 < n) tall = _wtoi(a[++i]);
-        else if (k == L"/partage") mesh.here = true;
         else if (k == L"/donnees" && i + 1 < n) data = a[++i];
         else if (k == L"/test" && i + 1 < n) trial = a[++i];
         else if (k == L"/regler" && i + 1 < n) same = a[++i];
         else if (k == L"/depot" && i + 1 < n) { updateServer(a[++i]); mesh.hold = true; }
-        else if (k == L"/local") { mesh.here = quiet = true; mesh.door = 4414; }
-        else if (k == L"/telephone") mesh.seek = true;
+        else if (k == L"/local") { quiet = true; mesh.door = 4414; int x = 0, y = 1; if (i + 1 < n && swscanf(a[i + 1], L"%d.%d", &x, &y) == 2) i++; mesh.here = 0x7F000000 | (x & 255) << 8 | (y & 255); }
+        else if (k == L"/telephone") mesh.phone = mesh.share = true;
+        else if (k == L"/seul") alone = true;
+        else if (k == L"/isole") apart = true;
         else if (k == L"/courtoisie" && i + 1 < n) mesh.courtesy = _wtoi(a[++i]) * 1000;
         else if (k == L"/taille" && i + 1 < n) step = _wtoi(a[++i]);
         else if (k == L"/tout") every = true;
@@ -457,7 +456,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int)
     if (step) prefs.step = (uint8_t)step;
     prefs.step = std::max<uint8_t>(6, std::min<uint8_t>(prefs.step, 60));
     mesh.serial = prefs.usb != 0;
-    mesh.share = !prefs.alone && !mesh.seek; // le boitier n'accepte qu'un programme : le telephone passe par ce PC
+    if (alone) mesh.share = false; // telephone qui ne prete pas sa liaison
+    if (apart) mesh.door = 4499;   // telephone que l'ordinateur ne peut pas joindre
 
     WNDCLASSEXW c = {sizeof(c), 0, proc, 0, 0, inst, LoadIconW(inst, MAKEINTRESOURCEW(1)), LoadCursorW(nullptr, MAKEINTRESOURCEW(32512)), nullptr, nullptr, L"MeshLinkPC", nullptr};
     RegisterClassExW(&c);
@@ -465,7 +465,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int)
     BOOL dark = TRUE;
     DwmSetWindowAttribute(win, 20, &dark, sizeof(dark));
     if (!demo) appLog("MeshLink PC " VERSION " ouvert");
-    if (HANDLE x = OpenMutexW(SYNCHRONIZE, FALSE, L"Local\\MeshLinkReglage")) { mesh.paused = true; CloseHandle(x); } // MeshLink regle l'appareil : ne pas le lui prendre en s'ouvrant
+    if (HANDLE x = mesh.phone ? nullptr : OpenMutexW(SYNCHRONIZE, FALSE, L"Local\\MeshLinkReglage")) { mesh.paused = true; CloseHandle(x); } // MeshLink regle l'appareil : ne pas le lui prendre en s'ouvrant
     appInit();
     if (!photo.empty()) { // sans fenetre visible
         drawResize(prefs.step, tall);
@@ -510,7 +510,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int)
         static DWORD look = 0;
         if (last - look > 250) { // le programme MeshLink a besoin de l'appareil ?
             look = last;
-            HANDLE x = OpenMutexW(SYNCHRONIZE, FALSE, L"Local\\MeshLinkReglage");
+            HANDLE x = mesh.phone ? nullptr : OpenMutexW(SYNCHRONIZE, FALSE, L"Local\\MeshLinkReglage"); // essais (/telephone) : un telephone ne le voit pas
             mesh.paused = x != nullptr;
             if (x) CloseHandle(x);
             static std::string shown;
@@ -518,7 +518,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int)
             if (t != shown) { shown = t; if (face->current() == RadioFace::App) face->show(RadioFace::App); }
             const int v = face->current(), ready = updateReady(); // 1 : au bon moment, 2 : demandee
             const int64_t next = face->nextAlarm();
-            if (!anew && (ready == 2 || (ready == 1 && !os.foreground())) && !mesh.yield && !paramsState() && v != RadioFace::Ring && v != RadioFace::Write && !face->snoozed() && (!next || next - time(nullptr) > 120)) { anew = true; DestroyWindow(win); continue; }
+            if (!anew && (ready == 2 || (ready == 1 && !os.foreground())) && !paramsState() && v != RadioFace::Ring && v != RadioFace::Write && !face->snoozed() && (!next || next - time(nullptr) > 120)) { anew = true; DestroyWindow(win); continue; }
         }
         appLoop();
         if (who && mesh.state == Mesh::Connected) {

@@ -142,14 +142,14 @@ namespace MeshLink
         /// <summary>Ouvre l'appareil, en attendant qu'il ait fini de redemarrer.</summary>
         public static Link Connect(Func<string> port, int seconds, bool settingsOnly = false, uint who = 0)
         {
-            var end = DateTime.UtcNow.AddSeconds(seconds); string err = "appareil introuvable"; int miss = 0;
+            var end = DateTime.UtcNow.AddSeconds(seconds); string err = "appareil introuvable"; int miss = 0, other = 0;
             do
             {
                 var p = port();
                 if (p != null)
                 {
                     Link l = null;
-                    try { l = new Link(p); if (l.Open(12, settingsOnly) && l.Me != 0 && (who == 0 || l.Me == who)) return l; err = l.Me != 0 && who != 0 ? "un autre appareil répond à sa place" : "l'appareil ne répond pas en Meshtastic"; }
+                    try { l = new Link(p); if (l.Open(12, settingsOnly) && l.Me != 0 && (who == 0 || l.Me == who)) return l; bool wrong = l.Me != 0 && who != 0; err = wrong ? "un autre appareil répond à sa place" : "l'appareil ne répond pas en Meshtastic"; if (wrong && ++other == 3) end = DateTime.MinValue; } // inutile d'insister
                     catch (UnauthorizedAccessException) { err = "le port " + p + " est occupé par un autre programme"; }
                     catch (Exception e) { err = e.Message; }
                     if (l != null) l.Dispose();
@@ -162,7 +162,7 @@ namespace MeshLink
         public static void Apply(Func<string> port, Settings s, bool gateway, Action<string, int> progress)
         {
             string who = gateway ? "Passerelle" : "Écran";
-            uint me = 0; // celui du premier tour, et aucun autre
+            uint me = 0; int cuts = 0; // celui du premier tour, et aucun autre
             for (int turn = 1; ; turn++)
             {
                 bool denied = false;
@@ -171,17 +171,25 @@ namespace MeshLink
                 {
                     me = l.Me;
                     Log.Write(who + " : Meshtastic " + l.Version + ", réglage en cours");
-                    l.Admin(TimeNow(), false, 2);
-                    l.Admin(new PB().Set(64, true), false, 3);
                     var w = Wanted(l, s, gateway); int i = 0;
-                    foreach (var x in w)
+                    try
                     {
-                        progress(who + " : " + x.Key, i++ * 100 / w.Count);
-                        if (x.Key == "Internet") denied |= !l.Order(x.Value, 20); // la passerelle essaie d'abord ce serveur et ce compte
-                        else l.Admin(x.Value, false, 3);
+                        l.Admin(TimeNow(), false, 2);
+                        l.Admin(new PB().Set(64, true), false, 3);
+                        foreach (var x in w)
+                        {
+                            progress(who + " : " + x.Key, i++ * 100 / w.Count);
+                            if (x.Key == "Internet") denied |= !l.Order(x.Value, 20); // la passerelle essaie d'abord ce serveur et ce compte
+                            else l.Admin(x.Value, false, 3);
+                        }
+                        if (!gateway || s.GatewayPlace == 0) l.Admin(new PB().Set(41, new PB().SetFix(1, unchecked((uint)(int)Math.Round(s.Lat * 1e7))).SetFix(2, unchecked((uint)(int)Math.Round(s.Lon * 1e7))).Set(5, 1UL)), false, 3);
+                        l.Admin(new PB().Set(65, true), false, 5);
                     }
-                    if (!gateway || s.GatewayPlace == 0) l.Admin(new PB().Set(41, new PB().SetFix(1, unchecked((uint)(int)Math.Round(s.Lat * 1e7))).SetFix(2, unchecked((uint)(int)Math.Round(s.Lon * 1e7))).Set(5, 1UL)), false, 3);
-                    l.Admin(new PB().Set(65, true), false, 5);
+                    catch (Exception) // un telephone qui s'ouvre prend la passerelle : il est prie de la laisser (Lan.Ask), et tout est renvoye
+                    {
+                        if (!l.Lost || ++cuts > 4) throw;
+                        Log.Write(who + " : liaison prise par un autre programme, réglages renvoyés"); turn--; continue;
+                    }
                 }
                 progress(who + " : redémarrage", -1);
                 Thread.Sleep(9000);

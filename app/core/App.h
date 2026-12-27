@@ -4,7 +4,7 @@
 #include "Mesh.h"
 #include "RadioFace.h"
 #include <string>
-#define VERSION "1.01"
+#define VERSION "1.02"
 
 // Ce que chaque systeme fournit
 struct Platform {

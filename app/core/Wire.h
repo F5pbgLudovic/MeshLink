@@ -101,9 +101,10 @@ struct Wire {
 #ifdef _WIN32
     HANDLE h = INVALID_HANDLE_VALUE;
 #endif
-    bool tcp(const std::string &a, int ms, int port)
+    bool tcp(const std::string &a, int ms, int port, bool quick = false) // quick : un refus est definitif ; sinon Windows insiste pendant 2 s
     {
-        s = begin(a, port);
+        closed = false;
+        s = begin(a, port, quick);
         if (s == INVALID_SOCKET) return false;
         fd_set w, e;
         FD_ZERO(&w); FD_ZERO(&e); FD_SET(s, &w); FD_SET(s, &e);
@@ -121,7 +122,7 @@ struct Wire {
 #endif
         return true;
     }
-    static SOCKET begin(const std::string &a, int port) // connexion lancee, sans attendre
+    static SOCKET begin(const std::string &a, int port, bool quick = false) // connexion lancee, sans attendre
     {
         sockaddr_in q = {};
         q.sin_family = AF_INET;
@@ -132,7 +133,11 @@ struct Wire {
 #ifdef _WIN32
         u_long on = 1;
         ioctlsocket(x, FIONBIO, &on);
+        struct { USHORT delay; UCHAR more; } once = {0xFFFF, 0xFE}; // delai habituel, aucune nouvelle tentative
+        DWORD z = 0;
+        if (quick) WSAIoctl(x, _WSAIOW(IOC_VENDOR, 17), &once, sizeof(once), nullptr, 0, &z, nullptr, nullptr); // SIO_TCP_INITIAL_RTO
 #else
+        (void)quick;
         fcntl(x, F_SETFL, fcntl(x, F_GETFL, 0) | O_NONBLOCK);
 #endif
         connect(x, (sockaddr *)&q, sizeof(q));

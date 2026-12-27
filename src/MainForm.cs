@@ -13,7 +13,7 @@ namespace MeshLink
 {
     public class MainForm : Form
     {
-        public const string Version = "1.01";
+        public const string Version = "1.02";
         const string GaulixPage = "https://gaulix.fr/docs-parametrage/";
         readonly bool demo; bool busy; Thread work;
         readonly Panel[] pages = new Panel[4]; readonly FlatKey[] nav = new FlatKey[4];
@@ -131,12 +131,12 @@ namespace MeshLink
             Lab(p, "La même interface que l'écran, sur l'ordinateur et le téléphone. Tous peuvent servir en même temps.", 24, 56, 712, 22, Look.F(10), Look.Soft);
             var a = new CardPanel { Bounds = new Rectangle(24, 92, 712, 104) }; p.Controls.Add(a);
             Lab(a, "Sur cet ordinateur", 20, 14, 440, 28, Look.F(13, true), Look.Text);
-            Lab(a, "Messages, stations, horloge et propagation dans une fenêtre.\nElle prête aussi la liaison du boîtier au téléphone.", 20, 44, 450, 44, Look.F(10), Look.Soft);
+            Lab(a, "Messages, stations, horloge et propagation dans une fenêtre.\nTéléphone et ordinateur se partagent la liaison du boîtier.", 20, 44, 450, 44, Look.F(10), Look.Soft);
             Key(a, "Ouvrir l'interface", 504, 32, 188, true, () => Run("Ouverture de l'interface", () => Updater.OpenPc()));
             var t = new CardPanel { Bounds = new Rectangle(24, 208, 712, 196) }; p.Controls.Add(t);
             Lab(t, "Sur un téléphone Android", 20, 14, 440, 28, Look.F(13, true), Look.Text);
             Lab(t, "Photographiez ce code avec le téléphone, ouvrez le lien,\npuis acceptez l'installation.", 20, 46, 470, 44, Look.F(10), Look.Soft);
-            Lab(t, "Le téléphone trouve le boîtier seul par le Wi-Fi de la maison.\nLe boîtier se règle aussi depuis le téléphone.", 20, 96, 470, 44, Look.F(10), Look.Soft);
+            Lab(t, "Le téléphone se relie au boîtier par le Wi-Fi de la maison,\nsans passer par l'ordinateur. Il sait aussi le régler.", 20, 96, 470, 44, Look.F(10), Look.Soft);
             var l = new LinkLabel { Text = "Ouvrir la page de téléchargement", Bounds = new Rectangle(20, 152, 300, 22), LinkColor = Look.Amber, BackColor = Look.Card, LinkBehavior = LinkBehavior.HoverUnderline }; l.LinkClicked += (s, e) => Process.Start(Updater.Page); t.Controls.Add(l);
             var img = Assembly.GetExecutingAssembly().GetManifestResourceStream("apk.png");
             if (img != null) t.Controls.Add(new PictureBox { Image = Image.FromStream(img), SizeMode = PictureBoxSizeMode.Zoom, Bounds = new Rectangle(520, 14, 168, 168), BackColor = Color.White, AccessibleName = "Code QR de l'application Android" });

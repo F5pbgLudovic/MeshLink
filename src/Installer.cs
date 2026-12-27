@@ -18,7 +18,7 @@ namespace MeshLink
     public static class Log
     {
         public static readonly string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MeshLink");
-        public static readonly string FilePath = Path.Combine(Dir, "journal.txt");
+        public static string FilePath = Path.Combine(Dir, "journal.txt"); // ailleurs pendant les essais (/faux)
         public static event Action<string> Line;
         public static void Write(string s)
         {

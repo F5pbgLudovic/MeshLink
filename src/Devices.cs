@@ -8,14 +8,14 @@ using Microsoft.Win32;
 
 namespace MeshLink
 {
-    /// <summary>Pendant une operation, MeshLink PC (dossier app) libere l'appareil : un seul programme a la fois peut s'y connecter.</summary>
+    /// <summary>Pendant une operation, MeshLink PC (dossier app) et le telephone liberent l'appareil : un seul programme a la fois peut s'y connecter.</summary>
     public sealed class Turn : IDisposable
     {
         readonly System.Threading.Mutex m = new System.Threading.Mutex(false, @"Local\MeshLinkReglage");
         public Turn() { if (PcOpen) System.Threading.Thread.Sleep(1500); }
         /// <summary>MeshLink PC est ouvert.</summary>
         public static bool PcOpen { get { System.Threading.Mutex pc; if (!System.Threading.Mutex.TryOpenExisting(@"Local\MeshLinkPC", out pc)) return false; pc.Dispose(); return true; } }
-        public void Dispose() { m.Dispose(); }
+        public void Dispose() { Lan.Release(); m.Dispose(); }
     }
     public static class Devices
     {

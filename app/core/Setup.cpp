@@ -210,55 +210,56 @@ std::string gatewayCheck(const Gateway &g)
 }
 
 // ---------------------------------------------------------------- deroulement
-struct Hold { // la liaison habituelle s'efface, celle du PC aussi
+struct Hold { // la liaison habituelle s'efface ; un telephone qui tient l'appareil le laisse, tant que door reste ouverte
     Mesh &m;
-    std::string pc, refused; // refused : un autre MeshLink regle deja l'appareil
+    Wire door;
+    std::string refused; // un autre MeshLink regle deja l'appareil
     bool held = false;
     Hold(Mesh &x) : m(x)
     {
-        if (m.paused && !m.seek) refused = "Le programme MeshLink se sert de l'appareil en ce moment. Réessayez dans un instant.";
-        else if (m.yield) refused = "Le téléphone règle l'appareil en ce moment. Réessayez dans un instant.";
+        if (m.paused && !m.phone) refused = "Le programme MeshLink se sert de l'appareil en ce moment. Réessayez dans un instant.";
+        else if (m.yield) refused = "MeshLink PC règle l'appareil en ce moment. Réessayez dans un instant.";
         if (!refused.empty()) return;
+        const bool direct = m.state == Mesh::Connected && !m.relayed, other = m.phone ? (bool)m.relayed : !direct; // relie directement : personne d'autre ne tient l'appareil
         held = m.hold = true;
         m.restart();
         for (int i = 0; m.running() && m.state != Mesh::Paused && i < 100 && !leave; i++) nap(100);
-        if (!m.seek) return;
-        const auto l = m.scan(m.door, true);
-        if (l.empty()) return;
-        pc = l[0];
-        if (tell(300)) nap(1500);
-        else { pc = ""; refused = "MeshLink PC règle l'appareil en ce moment. Réessayez dans un instant."; }
+        if (other) ask();
     }
-    bool tell(uint32_t v) // faux : le PC est lui-meme en train de le regler ; les PC en version 1.00 ne repondent pas
+    bool ask(void) // faux : le telephone est lui-meme en train de le regler
     {
-        Wire w;
-        if (pc.empty() || !w.tcp(pc, 3000, m.door)) return true;
-        w.write(frame(Out().u(100, v).s));
-        std::string in;
         char b[2048];
-        for (const uint32_t t0 = ticks(); ticks() - t0 < (v > 1 ? 1000u : 300u);) {
-            const int n = w.read(b, sizeof(b));
+        if (m.serial || (door.live() && door.read(b, sizeof(b)) >= 0)) return true; // deja demande
+        door.shut();
+        if (!m.borrow(door, 2500)) return true; // aucun telephone
+        door.write(frame(Out().u(100, 300).s));
+        std::string in;
+        for (const uint32_t t0 = ticks(); ticks() - t0 < 5000 && !leave;) {
+            const int n = door.read(b, sizeof(b));
             if (n < 0) break;
             in.append(b, n);
-            if (in.find(frame(Out().u(101, 1).s)) != std::string::npos) return true;
-            if (in.find(frame(Out().u(101, 2).s)) != std::string::npos) return false;
+            if (in.find(frame(Out().u(101, 1).s)) != std::string::npos) { m.log("reglage : le telephone laisse l'appareil"); nap(300); return true; }
+            if (in.find(frame(Out().u(101, 2).s)) == std::string::npos) continue;
+            refused = "Le téléphone règle l'appareil en ce moment. Réessayez dans un instant.";
+            break;
         }
-        return true;
+        door.shut();
+        return refused.empty();
     }
     ~Hold()
     {
         if (!held) return;
-        tell(1);
+        door.shut(); // le telephone reprend l'appareil
         m.hold = false;
         m.restart();
     }
 };
 static bool stranger; // un autre appareil repond a sa place
-static bool reach(Mesh &m, Talk &t, int seconds, std::string &address, uint32_t who = 0) // il refuse toute liaison jusqu'a 21 s apres l'arrivee d'un programme ; who : celui-la et aucun autre
+static bool reach(Mesh &m, Hold &h, Talk &t, int seconds, std::string &address, uint32_t who = 0) // il refuse toute liaison jusqu'a 21 s apres l'arrivee d'un programme ; who : celui-la et aucun autre
 {
     const uint32_t t0 = ticks();
     stranger = false;
-    for (int turn = 0;; turn++) {
+    for (int turn = 0; h.refused.empty(); turn++) {
         std::vector<std::string> l;
 #ifdef _WIN32
         if (m.serial) l.push_back(serialPort()); // l'ecran, branche en USB
@@ -266,12 +267,14 @@ static bool reach(Mesh &m, Talk &t, int seconds, std::string &address, uint32_t 
 #endif
         {
             if (!address.empty()) l.push_back(address);
-            if (address.empty() || turn % 4 == 3) for (auto &a : m.scan(PORT, true)) if (a != address) l.push_back(a); // son adresse a pu changer
+            if (address.empty() || turn % 4 == 3) for (auto &a : m.scan(PORT)) if (a != address) l.push_back(a); // son adresse a pu changer
         }
         for (auto &a : l) {
             t.~Talk();
             new (&t) Talk();
-            if (a.empty() || leave || !t.open(a) || (t.hw != RAK4631 && !m.serial)) continue;
+            if (a.empty() || leave) continue;
+            if (!t.open(a)) { if (t.w.closed && !h.ask()) return false; continue; } // un telephone vient de s'ouvrir et de prendre l'appareil
+            if (t.hw != RAK4631 && !m.serial) continue;
             if (who && t.me != who) { stranger |= m.serial || a == address; continue; }
             if (!m.serial && a != address) { address = a; if (m.found) m.found(a); }
             return true;
@@ -279,12 +282,14 @@ static bool reach(Mesh &m, Talk &t, int seconds, std::string &address, uint32_t 
         if (leave || (stranger && turn > 2) || ticks() - t0 > (uint32_t)seconds * 1000) return false; // ailleurs non plus
         nap(1000);
     }
+    return false;
 }
-static std::string gone(Mesh &m)
+static std::string gone(Mesh &m, Hold &h)
 {
+    if (!h.refused.empty()) return h.refused;
     if (stranger) return "Un autre appareil répond à la place de celui qui a été lu. Rien n'a été modifié : relisez d'abord ses réglages.";
     return m.serial ? "Écran introuvable. Vérifiez que son câble USB est branché et qu'il est allumé." :
-        m.seek ? "Boîtier introuvable. Vérifiez qu'il est alimenté et que ce téléphone est sur le même réseau Wi-Fi." : "Boîtier introuvable. Vérifiez qu'il est alimenté et relié au même réseau que cet ordinateur.";
+        m.phone ? "Boîtier introuvable. Vérifiez qu'il est alimenté et que ce téléphone est sur le même réseau Wi-Fi." : "Boîtier introuvable. Vérifiez qu'il est alimenté et relié au même réseau que cet ordinateur.";
 }
 static void read(Talk &t, Gateway &g)
 {
@@ -310,7 +315,7 @@ std::string gatewayRead(Mesh &m, Gateway &g)
     if (!h.refused.empty()) return h.refused;
     Talk t;
     std::string a = m.address;
-    if (!reach(m, t, 30, a)) { m.log("reglage : boitier introuvable"); return gone(m); }
+    if (!reach(m, h, t, 30, a)) { m.log("reglage : boitier introuvable"); return gone(m, h); }
     read(t, g);
     last = t.me;
     m.address = a;
@@ -323,7 +328,7 @@ std::string gatewayChanges(Mesh &m, const Gateway &g, std::vector<std::string> &
     Hold h(m);
     Talk t;
     std::string a = m.address;
-    if (!reach(m, t, 30, a)) return gone(m);
+    if (!reach(m, h, t, 30, a)) return gone(m, h);
     names = differences(t, g);
     for (auto &x : wanted(t, g))
         for (int k : {34, 35}) {
@@ -343,11 +348,12 @@ std::string gatewayWrite(Mesh &m, const Gateway &g)
     Hold h(m);
     if (!h.refused.empty()) return h.refused;
     std::string a = m.address;
+    int cuts = 0; // un telephone vient de s'ouvrir et a pris l'appareil au milieu : tout redire, l'appareil n'a peut-etre rien enregistre
     for (int turn = 1;; turn++) {
-        bool denied = false;
+        bool denied = false, cut = false;
         {
             Talk t;
-            if (!reach(m, t, 60, a, last)) return turn > 1 ? sent("le boîtier") : gone(m);
+            if (!reach(m, h, t, 60, a, last)) return turn > 1 || cuts ? sent("le boîtier") : gone(m, h);
             last = t.me;
             if (t.locked()) return LOCKED;
             if (!t.config.count(6) || !t.config.count(1) || !t.config.count(2) || !t.config.count(4) || !t.module.count(1)) return "Le boîtier n'a pas donné tous ses réglages. Rien n'a été modifié, recommencez.";
@@ -362,13 +368,15 @@ std::string gatewayWrite(Mesh &m, const Gateway &g)
             double la, lo;
             if (g.source == 0 && (g.place != placeText(t.place) || sourceOf(t.config[2])) && placeOf(g.place, la, lo)) t.admin(In().msg(41, In().fix(1, (uint32_t)(int32_t)lround(la * 1e7)).fix(2, (uint32_t)(int32_t)lround(lo * 1e7)).set(5, 1)), 3);
             t.admin(In().set(65, 1), 5);
+            cut = t.w.closed;
         }
-        if (!h.pc.empty()) h.tell(300); // le PC attend encore
+        if (cut) h.ask();
         say("Redémarrage du boîtier");
         nap(9000);
+        if (cut && ++cuts < 4) { m.log("reglage : coupe par un autre programme, recommence"); turn--; continue; }
         say("Relecture");
         Talk t;
-        if (!reach(m, t, 90, a, last)) return sent("le boîtier");
+        if (!reach(m, h, t, 90, a, last)) return sent("le boîtier");
         t.admin(now(), 2);
         const auto d = differences(t, g);
         m.address = a;
@@ -467,9 +475,11 @@ std::string deviceRead(Mesh &m, Device &d)
     if (!h.refused.empty()) return h.refused;
     Talk t;
     std::string a = m.address;
-    if (!reach(m, t, 30, a)) { m.log("reglages Meshtastic : appareil introuvable"); return gone(m); }
-    say("Lecture des réglages");
-    t.askTexts();
+    for (int turn = 0; !turn || (t.w.closed && turn < 3 && h.ask()); turn++) { // coupe par un telephone qui s'ouvre : relire
+        if (!reach(m, h, t, 30, a)) { m.log("reglages Meshtastic : appareil introuvable"); return gone(m, h); }
+        say("Lecture des réglages");
+        t.askTexts();
+    }
     take(t, d);
     m.address = a;
     char s[90];
@@ -486,12 +496,14 @@ std::string deviceWrite(Mesh &m, uint32_t who, const std::vector<Change> &l, Dev
     std::string a = m.address;
     bool keys = false; // cles refaites : l'appareil peut changer de numero
     for (auto &c : l) keys |= c.kind == Config && c.number == 8 && c.path[0] == 2;
+    int cuts = 0; // un telephone vient de s'ouvrir et a pris l'appareil au milieu : tout redire, l'appareil n'a peut-etre rien enregistre
     for (int turn = 1;; turn++) {
+        bool cut = false;
         std::vector<std::string> before;
         std::map<Id, bool> refused;
         {
             Talk t;
-            if (!reach(m, t, 60, a, who)) return turn > 1 ? sent("l'appareil") : gone(m);
+            if (!reach(m, h, t, 60, a, who)) return turn > 1 || cuts ? sent("l'appareil") : gone(m, h);
             if (t.locked()) return LOCKED;
             say("Lecture des réglages");
             t.askTexts();
@@ -517,14 +529,16 @@ std::string deviceWrite(Mesh &m, uint32_t who, const std::vector<Change> &l, Dev
                 m.log(("reglages Meshtastic : partie " + std::to_string(p.first.first) + "/" + std::to_string(p.first.second) + " refusee par l'appareil").c_str());
             }
             t.admin(In().set(65, 1), 5);
+            cut = t.w.closed;
         }
         if (leave) return "";
-        if (!h.pc.empty()) h.tell(300); // le PC attend encore
+        if (cut) h.ask();
         say("Redémarrage de l'appareil");
         nap(9000);
+        if (cut && ++cuts < 4) { m.log("reglages Meshtastic : coupes par un autre programme, recommences"); turn--; continue; }
         say("Vérification");
         Talk t;
-        if (!reach(m, t, 90, a, keys ? 0 : who)) return sent("l'appareil");
+        if (!reach(m, h, t, 90, a, keys ? 0 : who)) return sent("l'appareil");
         who = t.me;
         t.admin(now(), 2);
         t.askTexts();
@@ -556,12 +570,13 @@ std::string deviceOrder(Mesh &m, uint32_t who, int order, uint64_t v, bool resta
     uint64_t refused = 0;
     {
         Talk t;
-        if (!reach(m, t, 30, a, who)) return gone(m);
+        if (!reach(m, h, t, 30, a, who)) return gone(m, h);
         if (t.locked()) return LOCKED;
         say("Envoi de l'ordre");
         const uint32_t id = t.order(In().put(order, 0, v, ""), true);
         for (const uint32_t t0 = ticks(); ticks() - t0 < 6000 && !t.answers.count(id);) if (!t.pump()) break;
         refused = t.refusal(id);
+        if (t.w.closed && !t.answers.count(id)) return "Un autre programme a pris l'appareil à cet instant. Recommencez.";
         if (order == 25 && !refused) t.admin(In().set(97, 2), 3); // apres une restauration, Meshtastic ne redemarre de lui-meme qu'au bout d'un quart d'heure
     }
     char s[90];
@@ -572,5 +587,5 @@ std::string deviceOrder(Mesh &m, uint32_t who, int order, uint64_t v, bool resta
     say("Redémarrage de l'appareil");
     nap(10000);
     Talk t;
-    return leave || reach(m, t, 60, a, who) ? "" : "L'appareil ne répond pas encore. Il peut lui falloir une minute de plus.";
+    return leave || reach(m, h, t, 60, a, who) ? "" : "L'appareil ne répond pas encore. Il peut lui falloir une minute de plus.";
 }

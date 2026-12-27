@@ -31,6 +31,9 @@ namespace MeshLink
         public int RadioPackets, MqttPackets; public bool Rebooted;
         public event Action<uint, bool, PB> Packet; // origine, par Internet, contenu en clair
 
+        /// <summary>L'appareil a ferme cette liaison : il redemarre, ou un autre programme l'a prise.</summary>
+        public bool Lost { get { return lost; } }
+
         public Link(string port)
         {
             if (Lan.Is(port))

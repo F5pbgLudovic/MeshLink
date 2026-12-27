@@ -12,8 +12,8 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("MeshLink")]
 [assembly: AssemblyDescription("Installation d'un écran SenseCAP Indicator et d'une passerelle RAK10720")]
 [assembly: AssemblyCopyright("© 2026 F5PBG, GPL v3")]
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
 
 namespace MeshLink
 {
@@ -56,11 +56,12 @@ namespace MeshLink
                 var t0 = DateTime.UtcNow; Setup.Apply(Devices.Gateway, s, true, (t, v) => { }); w("écrit, redémarré et relu en " + (int)(DateTime.UtcNow - t0).TotalSeconds + " s");
                 using (var k = Setup.Connect(Devices.Gateway, 40, true)) { var now = Print(k); var d = before.Keys.Union(now.Keys).Where(x => !before.ContainsKey(x) || !now.ContainsKey(x) || before[x] != now[x]).ToArray(); w(d.Length == 0 ? "identique : " + now.Count + " blocs de réglages" : "DIFFÉRENT : " + string.Join(", ", d)); }
             });
-            if (val("/faux") != null) return Report(val("/faux"), w => // fausse passerelle de ce PC seulement : [/passe mot de passe du compte]
+            if (val("/faux") != null) Log.FilePath = val("/faux") + ".journal";
+            if (val("/faux") != null) return Report(val("/faux"), w => // fausse passerelle de ce PC seulement : [/passe mot de passe du compte] [/reseau n : 127.0.n.1]
             {
                 var s = new Settings { Call = "F0ABC Essai", ShortGateway = "ABCG", Gaulix = true, MqttUser = "f0abc", MqttPass = val("/passe") ?? "", Lat = 48.5, Lon = 3 };
                 if (s.MqttPass == "") s.MqttUser = ""; var t0 = DateTime.UtcNow;
-                try { Setup.Apply(() => "127.0.0.1", s, true, (t, v) => { }); w("tout est conforme"); } catch (Exception e) { w(e.Message); }
+                try { Setup.Apply(() => "127.0." + (val("/reseau") ?? "0") + ".1", s, true, (t, v) => { }); w("tout est conforme"); } catch (Exception e) { w(e.Message); }
                 w((int)(DateTime.UtcNow - t0).TotalSeconds + " s");
             });
             if (val("/buzzer") != null) return Report(val("/buzzer"), w =>

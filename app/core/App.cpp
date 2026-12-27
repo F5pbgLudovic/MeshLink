@@ -115,7 +115,7 @@ struct AppHost : RadioFace::Host {
     int wifi(char *s, size_t n) override
     {
         const bool ok = demo || mesh.state == Mesh::Connected;
-        snprintf(s, n, "%s", mesh.state == Mesh::Paused ? "En pause" : mesh.state == Mesh::Away ? "Sans Wi-Fi" : mesh.relayed ? "Par le PC" : mesh.serial ? "Écran USB" : "Ethernet");
+        snprintf(s, n, "%s", mesh.state == Mesh::Paused ? "En pause" : mesh.state == Mesh::Away ? "Sans Wi-Fi" : mesh.queued ? "Attente" : mesh.relayed ? "Par le téléphone" : mesh.serial ? "Écran USB" : "Ethernet");
         return ok ? 4 : 0;
     }
     void setPlace(int32_t la, int32_t lo) override
@@ -160,7 +160,11 @@ struct AppHost : RadioFace::Host {
     void linkState(char *s, size_t n) override
     {
         static const char *T[7] = {"Recherche de l'appareil…", "Lecture de l'appareil…", "", "Appareil laissé au réglage en cours", "Appareil introuvable, nouvel essai automatique", "Pris par un autre programme, un appui le reprend", "Pas de Wi-Fi : appareil hors de portée"};
-        if (mesh.state == Mesh::Connected && !demo) snprintf(s, n, "Relié, Meshtastic %s ; reçus : %d radio, %d Internet", mesh.version.substr(0, mesh.version.rfind('.')).c_str(), mesh.radio, mesh.internet);
+        if (mesh.state == Mesh::Taken && mesh.queued) snprintf(s, n, "Le téléphone se sert de l'appareil, attente");
+        else if (mesh.state == Mesh::Connected && !demo) { // la version s'efface quand la ligne serait trop longue
+            std::string v = mesh.relayed || mesh.radio > 999 || mesh.internet > 9999 ? "" : ", Meshtastic " + mesh.version.substr(0, mesh.version.rfind('.'));
+            snprintf(s, n, "%s%s ; reçus : %d radio, %d Internet", mesh.relayed ? "Par le téléphone" : "Relié", v.c_str(), mesh.radio, mesh.internet);
+        }
         else snprintf(s, n, "%s", demo ? "Démonstration" : T[mesh.state % 7]);
     }
 };
@@ -230,14 +234,18 @@ void appInit(void)
         for (size_t i = 0; i < past.size(); i++) face->sentStatus(true); // sans effet au-dela des messages envoyes
         mesh.log = appLog;
         mesh.found = [](const std::string &a) { appSave("adresse", a); };
-        mesh.onText = [](const Mesh::Text &t) {
+        mesh.met = [](const std::string &a) { appSave("voisin", a); };
+        mesh.onText = [](const Mesh::Text &t, bool old) { // old : redit par le telephone ; seulement ce que ce programme a manque depuis son dernier message
+            if (old) for (auto &p : past) if (p.time > t.time + 2 || ((int32_t)(t.time - p.time) < 120 && p.mine == t.mine && p.to == t.to && p.text == t.text && (t.mine || p.from == t.from))) return false;
             past.push_back(t);
             if (past.size() > 30) past.erase(past.begin());
             pastDirty = true;
             pastTick = ticks();
             arrived |= !t.mine;
+            return true;
         };
         if (appLoad("adresse", s) && s.size() < 20) mesh.address = s;
+        if (appLoad("voisin", s) && s.size() < 20) mesh.lender = s;
         webStart(os);
         mesh.start();
     }
@@ -298,7 +306,7 @@ std::string appReport(void)
 {
     static const char *T[7] = {"recherche", "lecture", "relie", "en pause", "introuvable", "pris", "sans Wi-Fi"};
     char s[300];
-    snprintf(s, sizeof(s), "liaison : %s (%s)\nversion : %s\npaquets recus : %d par radio, %d par Internet\nmessages gardes : %d\nindices %d, tempetes %d, eruption %d, DX %d\n", T[mesh.state % 7], mesh.serial ? "USB" : mesh.relayed ? "par le PC" : "Ethernet", mesh.version.c_str(), mesh.radio,
+    snprintf(s, sizeof(s), "liaison : %s (%s)\nversion : %s\npaquets recus : %d par radio, %d par Internet\nmessages gardes : %d\nindices %d, tempetes %d, eruption %d, DX %d\n", T[mesh.state % 7], mesh.serial ? "USB" : mesh.relayed ? "par le telephone" : "Ethernet", mesh.version.c_str(), mesh.radio,
              mesh.internet, (int)past.size(), (int)face->solar.ok, (int)face->storm.ok, face->flareTick ? 1 : 0, face->dxCount);
     return s;
 }

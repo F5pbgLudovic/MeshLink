@@ -21,7 +21,7 @@ static std::condition_variable wake;
 static ANativeWindow *window;
 static int winW, winH;
 static bool visible, service, begun;
-static struct Prefs { uint32_t magic; uint8_t stay, lit, notes, manual; } prefs = {0x4D4C414E, 0, 0, 1, 0};
+static struct Prefs { uint32_t magic; uint8_t stay, lit, notes, manual, alone; } prefs = {0x4D4C414E, 0, 0, 1, 0, 0}; // alone : depuis la 1.02
 
 static JNIEnv *env(void)
 {
@@ -106,9 +106,10 @@ struct Android : Platform {
         case 0: o = {"Quand l'application n'est plus à l'écran", {"Rester relié", "Se déconnecter"}, !prefs.stay}; break;
         case 1: o = {"Message reçu à ce moment-là", {"Notification", "Rien"}, !prefs.notes}; break;
         case 2: o = {"Écran du téléphone", {"Toujours allumé", "Veille normale"}, !prefs.lit}; break;
-        case 3: o = {"Boîtier : nom, réseau, compte, position", {"Régler le boîtier"}, -1}; break;
-        case 4: { static std::string t; t = updates.empty() ? "Mises à jour, version " VERSION : "Mises à jour : " + updates; o = {t.c_str(), {"Automatiques", "Manuelles", "Chercher"}, prefs.manual}; break; }
-        case 5: o = {"Journal de diagnostic", {"Envoyer"}, -1}; break;
+        case 3: o = {"MeshLink PC ouvert en même temps", {"Passe par ce téléphone", "Attend son tour"}, prefs.alone}; break;
+        case 4: o = {"Boîtier : nom, réseau, compte, position", {"Régler le boîtier"}, -1}; break;
+        case 5: { static std::string t; t = updates.empty() ? "Mises à jour, version " VERSION : "Mises à jour : " + updates; o = {t.c_str(), {"Automatiques", "Manuelles", "Chercher"}, prefs.manual}; break; }
+        case 6: o = {"Journal de diagnostic", {"Envoyer"}, -1}; break;
         default: return false;
         }
         return true;
@@ -118,11 +119,12 @@ struct Android : Platform {
         if (i == 0) prefs.stay = v == 0;
         if (i == 1) prefs.notes = v == 0;
         if (i == 2) prefs.lit = v == 0;
-        if (i == 4 && v < 2) prefs.manual = v;
+        if (i == 3) { prefs.alone = v; mesh.share = !v; }
+        if (i == 5 && v < 2) prefs.manual = v;
         JNIEnv *e = env();
-        e->CallStaticVoidMethod(core, i == 5 ? mSend : i == 3 ? mOpen : i == 4 && v == 2 ? mSearch : mChanged);
+        e->CallStaticVoidMethod(core, i == 6 ? mSend : i == 4 ? mOpen : i == 5 && v == 2 ? mSearch : mChanged);
         clear(e);
-        if (i < 3 || (i == 4 && v < 2)) appSave("telephone", std::string((const char *)&prefs, sizeof(prefs)));
+        if (i < 4 || (i == 5 && v < 2)) appSave("telephone", std::string((const char *)&prefs, sizeof(prefs)));
     }
 } os;
 
@@ -189,9 +191,10 @@ JAVA(void, init)(JNIEnv *e, jclass, jstring d)
     const bool demo = !access((os.dir + "demo").c_str(), F_OK); // essais et images de la documentation
     appFiles(&os, demo);
     std::string s;
-    if (appLoad("telephone", s) && s.size() == sizeof(prefs) && !memcmp(s.data(), &prefs.magic, 4)) memcpy(&prefs, s.data(), sizeof(prefs));
+    if (appLoad("telephone", s) && s.size() >= 8 && s.size() <= sizeof(prefs) && !memcmp(s.data(), &prefs.magic, 4)) memcpy(&prefs, s.data(), s.size()); // 8 : avant la 1.02
     appLog("MeshLink Android " VERSION " ouvert");
-    mesh.seek = true;
+    mesh.phone = true;
+    mesh.share = !prefs.alone;
     mesh.paused = true; // relie seulement quand l'ecran ou le service le demande
     appInit();
     std::thread(loop).detach();
