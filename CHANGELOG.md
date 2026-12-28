@@ -4,6 +4,8 @@
 
 Une version comprend toujours MeshLink (Windows), MeshLink PC, l'application Android et l'interface de l'écran. *Each version includes MeshLink (Windows), MeshLink PC, the Android app and the screen interface.*
 
+Seule la dernière version est à télécharger : elle contient tout ce que les précédentes ont apporté. Le code source de chacune reste dans les [étiquettes du dépôt](https://github.com/F5pbgLudovic/MeshLink/tags). *Only the latest version is offered for download, and it includes everything below; the source code of each version stays under the repository tags.*
+
 ## 1.05 (2026-12-28)
 
 **Pour le téléphone.** Rien ne change sur l'ordinateur ni sur l'écran, qu'il est inutile de réinstaller.
@@ -27,7 +29,12 @@ Une version comprend toujours MeshLink (Windows), MeshLink PC, l'application And
 
 **À réinstaller sur l'écran** : branchez-le en USB, ouvrez MeshLink, puis « Mettre à jour l'interface de l'écran ».
 
-- Cinq pages à glisser après l'horloge : minuteur, météo des antennes, carte du jour et de la nuit, passages de l'ISS, concours.
+- Cinq pages à glisser après l'horloge :
+  - minuteur jusqu'à 24 heures, avec le temps restant sur l'horloge ; sur le téléphone, il sonne même application fermée ;
+  - météo des antennes sur quatre jours, heure par heure : vent, rafales, pluie et orage ;
+  - carte du jour et de la nuit, avec la ligne grise et les derniers DX : trajet, distance et cap ;
+  - passages de l'ISS pendant quatre jours, position en direct et fréquences corrigées de l'effet Doppler ;
+  - une centaine de concours : temps restant, bandes, modes et ce qu'il faut envoyer.
 - Alerte de vent et d'orage, 3 à 24 heures avant, et alerte de passage de l'ISS.
 - Corrigé : l'aperçu de la nuit pendant 2 minutes revenait parfois aussitôt à l'accueil.
 - Corrigé : la vérification finale des réglages Meshtastic pouvait perdre quelques lignes si un autre programme se reliait à la passerelle.
@@ -40,6 +47,7 @@ Une version comprend toujours MeshLink (Windows), MeshLink PC, l'application And
 - Le téléphone se relie toujours directement à la passerelle, sans l'ordinateur. Quand les deux applications sont ouvertes, c'est MeshLink PC qui passe par le téléphone.
 - Plus rien à autoriser dans le pare-feu de Windows.
 - L'ordinateur peut régler la passerelle pendant que le téléphone est relié.
+- Ce partage se règle sur le téléphone : Réglages > Application.
 - Corrigé : ouvrir l'application du téléphone pendant un réglage fait sur l'ordinateur ne le fait plus échouer.
 
 *The phone always connects straight to the gateway; when both apps are open, MeshLink PC goes through the phone. Nothing to allow in the Windows firewall any more.*
@@ -49,16 +57,22 @@ Une version comprend toujours MeshLink (Windows), MeshLink PC, l'application And
 - Tous les réglages Meshtastic de la passerelle sur l'ordinateur et le téléphone, envoyés ensemble, puis relus et contrôlés.
 - Liaison avec la passerelle en 2 secondes environ, au lieu de 7 à 21.
 - Un mauvais compte Gaulix est signalé tout de suite.
+- MeshLink trouve la passerelle même quand MeshLink PC vient de s'y relier.
+- MeshLink PC défile régulièrement à la molette, même vite.
 - Corrigé : l'ordinateur et le téléphone se reprenaient la passerelle sans fin.
 - Corrigé : sur Android, le mot de passe Gaulix s'affichait en clair pendant la saisie.
+- Corrigé : avec deux passerelles sur le même réseau, un réglage pouvait partir vers l'autre.
+- Corrigé : sur Android, une mise à jour automatique pouvait commencer pendant un réglage.
 
 *All Meshtastic settings of the gateway on the PC and the phone. Connects in about 2 seconds. Fixes the PC and the phone endlessly taking the gateway from each other, and the Gaulix password shown while typing on Android.*
 
 ## 1.00 (2026-12-26)
 
 - Première version : installation de l'écran, réglage des deux appareils, vérification des liaisons.
-- Interface de l'écran : horloge, messages, S-mètre, stations, propagation, DX, météo, réveils, mode nuit.
-- La même interface sur l'ordinateur et le téléphone.
-- Mises à jour automatiques ou manuelles.
+- Interface de l'écran : horloge, messages, S-mètre, stations, propagation, DX, météo, réveils, mode nuit. L'interface Meshtastic d'origine reste accessible.
+- La même interface sur l'ordinateur et le téléphone, utilisables en même temps que l'écran.
+- Réseau Gaulix ou serveur public de Meshtastic.
+- Sauvegarde complète de l'écran proposée avant l'installation.
+- Mises à jour automatiques ou manuelles, avec contrôle de l'empreinte SHA-256.
 
 *First version: screen installation, setup of both devices, link check, and the same interface on the screen, the PC and the phone.*
