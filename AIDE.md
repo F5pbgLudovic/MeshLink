@@ -1,4 +1,4 @@
-# MeshLink 1.04 : aide
+# MeshLink 1.05 : aide
 
 *[English](HELP.md) · [Présentation](README.md) · [Versions](CHANGELOG.md) · [Télécharger](https://github.com/F5pbgLudovic/MeshLink/releases/latest)*
 
@@ -243,7 +243,7 @@ Réveil, minuteur et alertes ne sonnent que si le programme est ouvert, même r�
 
 ## 7. Sur le téléphone
 
-1. Photographiez le code de la page Applications, ou ouvrez **[PhoneMeshLink.apk](https://github.com/F5pbgLudovic/MeshLink/releases/latest/download/PhoneMeshLink.apk)** sur le téléphone. Android demande d'autoriser l'installation depuis le navigateur. Google Play Protect peut la signaler comme « dangereuse » : voyez [En cas de problème](#11-en-cas-de-problème).
+1. Photographiez le code de la page Applications, ou ouvrez **[PhoneMeshLink.apk](https://github.com/F5pbgLudovic/MeshLink/releases/latest/download/PhoneMeshLink.apk)** sur le téléphone. Android demande d'autoriser l'installation depuis le navigateur. Si Google Play Protect propose d'analyser l'application, touchez « Analyser l'appli », puis « Installer ».
 2. Reliez le téléphone au **Wi-Fi de la box où la passerelle est branchée**. Il la trouve tout seul et n'a pas besoin de l'ordinateur.
 
 | Menu « Appli » | Choix |
@@ -305,10 +305,10 @@ Pour le vent, la plupart des fausses alertes étaient à moins de 10 km/h du seu
 |---|---|
 | MeshLink | à l'ouverture ; la nouvelle version sert au lancement suivant. Réglage dans la page Applications |
 | MeshLink PC | à l'ouverture, puis chaque jour ; il se relance seul quand vous ne l'utilisez pas |
-| Téléphone | une fois par jour ; Android vous demande de confirmer avant d'installer |
+| Téléphone | une fois par jour, MeshLink annonce la nouvelle version. Touchez « Télécharger », puis ouvrez le fichier reçu par le navigateur. Vos réglages sont conservés |
 | Écran | jamais seul : branchez-le en USB, ouvrez MeshLink, puis cliquez sur « Mettre à jour l'interface de l'écran ». Vos réglages sont conservés |
 
-Pour chercher tout de suite : Réglages > Appli > Mises à jour > « Chercher ». Un fichier n'est installé que si son empreinte SHA-256 est celle annoncée par GitHub.
+Pour chercher tout de suite : Réglages > Appli > Mises à jour > « Chercher ». Sur l'ordinateur, un fichier n'est installé que si son empreinte SHA-256 est celle annoncée par GitHub. Sur le téléphone, Android refuse une mise à jour qui ne porte pas la même signature.
 
 ## 11. En cas de problème
 
@@ -327,7 +327,8 @@ Pour chercher tout de suite : Réglages > Appli > Mises à jour > « Chercher »
 | Un tiret à la place du SFI | hamqsl.com ne donne pas cette valeur pour l'instant ; elle reviendra seule |
 | L'écran reste noir | un appui bref sur le bouton du dessus |
 | Aucun son | « Essayer le buzzer », dans la page Appareils. Les messages ne sonnent pas la nuit |
-| Google Play Protect signale l'application du téléphone comme « dangereuse » | c'est le cas de la 1.03 et de la 1.04, et la cause est recherchée. L'application n'est pas sur le Play Store ; son [code est public](https://github.com/F5pbgLudovic/MeshLink). Prenez-la seulement sur cette page GitHub, où l'empreinte SHA-256 de chaque fichier est affichée. L'alerte laisse le choix sous « Plus de détails » : à vous de décider. Gardez Play Protect activé |
+| Google Play Protect propose d'analyser l'application du téléphone | c'est normal : elle n'est pas sur le Play Store, Google ne la connaît donc pas toujours. Touchez « Analyser l'appli », puis « Installer ». Son [code est public](https://github.com/F5pbgLudovic/MeshLink) ; prenez-la seulement sur cette page GitHub |
+| Google Play Protect signale l'application comme « dangereuse » | c'est le cas de la 1.03 et de la 1.04, parce qu'elles installaient elles-mêmes leurs mises à jour. La 1.05 ne le fait plus : installez-la par-dessus. Gardez Play Protect activé |
 | Le réveil du téléphone ne sonne pas | autorisez les notifications de MeshLink et retirez-le des économies de batterie d'Android |
 | Mise à jour : « ce dossier est protégé » | déplacez MeshLink.exe dans un dossier à vous, par exemple Documents |
 
@@ -339,7 +340,7 @@ Pour chercher tout de suite : Réglages > Appli > Mises à jour > « Chercher »
 - **Météo** : la position, arrondie à 1 km environ, est envoyée au serveur choisi et à Open-Meteo pour les prévisions. Pour ne rien envoyer : coupez la météo dans Réglages > Radio, masquez la page Météo dans Réglages > Horloge et mettez les deux alertes sur Non.
 - **ISS** : les passages sont calculés dans l'appareil. L'orbite vient de CelesTrak ou de l'AMSAT, qui ne reçoivent pas votre position.
 - **Mots de passe** : ils vont directement dans l'appareil. MeshLink ne les affiche pas et ne les écrit ni sur le disque ni dans son journal.
-- **Mises à jour** : les programmes interrogent GitHub, sauf si elles sont manuelles, sans rien envoyer sur vous ou votre station. Pilote, outils et mises à jour ne sont installés qu'après contrôle de leur empreinte.
+- **Mises à jour** : les programmes interrogent GitHub, sauf si elles sont manuelles, sans rien envoyer sur vous ou votre station. Sur l'ordinateur, pilote, outils et mises à jour ne sont installés qu'après contrôle de leur empreinte. Sur le téléphone, MeshLink n'installe rien lui-même.
 - **Réseau local** : par Ethernet, la passerelle ne demande aucun mot de passe et les échanges ne sont pas chiffrés ; c'est le fonctionnement de Meshtastic. N'ouvrez jamais le port 4403 vers Internet. Le partage du téléphone (port 4404) ne transmet ni mots de passe ni clés, mais un appareil du réseau local peut s'en servir pour lire et envoyer des messages ; il se coupe dans Réglages > Appli.
 
 ## 13. Revenir en arrière

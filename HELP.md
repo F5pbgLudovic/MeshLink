@@ -1,4 +1,4 @@
-# MeshLink 1.04: help
+# MeshLink 1.05: help
 
 *[Français](AIDE.md) · [Overview](README.md#english) · [Versions](CHANGELOG.md) · [Download](https://github.com/F5pbgLudovic/MeshLink/releases/latest)*
 
@@ -246,7 +246,7 @@ Alarms, timer and alerts only ring while the program is open, even reduced near 
 
 ## 7. On the phone
 
-1. Scan the QR code of the « Applications » page, or open **[PhoneMeshLink.apk](https://github.com/F5pbgLudovic/MeshLink/releases/latest/download/PhoneMeshLink.apk)** on the phone. Android asks you to allow installation from the browser. Google Play Protect may flag it as harmful: see [Troubleshooting](#11-troubleshooting).
+1. Scan the QR code of the « Applications » page, or open **[PhoneMeshLink.apk](https://github.com/F5pbgLudovic/MeshLink/releases/latest/download/PhoneMeshLink.apk)** on the phone. Android asks you to allow installation from the browser. If Google Play Protect offers to scan the app, accept, then install it.
 2. Connect the phone to the **Wi-Fi of the router the gateway is plugged into**. It finds the gateway by itself and does not need the PC.
 
 | « Appli » menu | Choices |
@@ -308,10 +308,10 @@ For wind, most false alerts were within 10 km/h of the limit. For thunderstorms,
 |---|---|
 | MeshLink | when it opens; the new version is used the next time you run it. Setting in the « Applications » page |
 | MeshLink PC | when it opens, then every day; it restarts by itself when you are not using it |
-| Phone | once a day; Android asks you to confirm before installing |
+| Phone | once a day, MeshLink tells you about the new version. Touch « Télécharger » (download), then open the file received by the browser. Your settings are kept |
 | Screen | never by itself: plug it into the PC over USB, open MeshLink, then click « Mettre à jour l'interface de l'écran ». Your settings are kept |
 
-To look right away: « Réglages » > « Appli » > « Mises à jour » > « Chercher ». A file is only installed if its SHA-256 digest is the one given by GitHub.
+To look right away: « Réglages » > « Appli » > « Mises à jour » > « Chercher ». On the PC, a file is only installed if its SHA-256 digest is the one given by GitHub. On the phone, Android refuses an update that does not carry the same signature.
 
 ## 11. Troubleshooting
 
@@ -330,7 +330,8 @@ To look right away: « Réglages » > « Appli » > « Mises à jour » > « Che
 | A dash instead of the SFI | hamqsl.com is not giving this value for now; it will come back by itself |
 | The screen stays black | a short press on the top button |
 | No sound | « Essayer le buzzer », in the « Appareils » page. Messages make no sound at night |
-| Google Play Protect flags the phone app as harmful | this happens with 1.03 and 1.04, and the cause is being looked for. The app is not on the Play Store; its [source code is public](https://github.com/F5pbgLudovic/MeshLink). Take it only from this GitHub page, which shows the SHA-256 digest of each file. The warning leaves you the choice under « Plus de détails » (more details): it is up to you. Keep Play Protect turned on |
+| Google Play Protect offers to scan the phone app | this is normal: the app is not on the Play Store, so Google does not always know it. Accept the scan, then install it. Its [source code is public](https://github.com/F5pbgLudovic/MeshLink); take it only from this GitHub page |
+| Google Play Protect flags the app as harmful | this happens with 1.03 and 1.04, because they installed their own updates. Version 1.05 no longer does: install it over the old one. Keep Play Protect turned on |
 | The phone alarm does not ring | allow MeshLink notifications and exclude it from Android battery saving |
 | Update: « ce dossier est protégé » (protected folder) | move MeshLink.exe to a folder of yours, such as Documents |
 
@@ -342,7 +343,7 @@ To look right away: « Réglages » > « Appli » > « Mises à jour » > « Che
 - **Weather**: the position, rounded to about 1 km, is sent to the chosen server and to Open-Meteo for the forecasts. To send nothing: turn the weather off in « Réglages » > « Radio », hide the weather page in « Réglages » > « Horloge » and set both alerts to « Non ».
 - **ISS**: passes are worked out in the device. The orbit comes from CelesTrak or AMSAT, which do not receive your position.
 - **Passwords**: they go straight to the device. MeshLink does not display them, nor write them to the disk or to its log.
-- **Updates**: the programs ask GitHub, unless set to manual, and send nothing about you or your station. Driver, tools and updates are only installed after their digest has been checked.
+- **Updates**: the programs ask GitHub, unless set to manual, and send nothing about you or your station. On the PC, driver, tools and updates are only installed after their digest has been checked. On the phone, MeshLink installs nothing by itself.
 - **Local network**: over Ethernet, the gateway asks for no password and exchanges are not encrypted; this is how Meshtastic works. Never open port 4403 to the Internet. The phone's sharing (port 4404) carries no password or key, but a device on the local network can use it to read and send messages; it can be turned off in « Réglages » > « Appli ».
 
 ## 13. Going back

@@ -4,15 +4,24 @@
 
 Une version comprend toujours MeshLink (Windows), MeshLink PC, l'application Android et l'interface de l'écran. *Each version includes MeshLink (Windows), MeshLink PC, the Android app and the screen interface.*
 
+## 1.05 (2026-12-28)
+
+**Pour le téléphone.** Rien ne change sur l'ordinateur ni sur l'écran, qu'il est inutile de réinstaller.
+
+- Corrigé : Google Play Protect signalait l'application comme « dangereuse », en 1.03 et en 1.04, parce qu'elle installait elle-même ses mises à jour. Elle ne le fait plus, et n'en demande plus le droit.
+- Mise à jour : MeshLink annonce la nouvelle version, le navigateur la télécharge et vous ouvrez le fichier. Vos réglages sont conservés.
+
+*For the phone only; nothing changes on the PC or on the screen. Fixed: Google Play Protect flagged 1.03 and 1.04 as harmful because the app installed its own updates. It no longer does, nor asks for that right: MeshLink tells you about the new version, the browser downloads it and you open the file. Your settings are kept.*
+
 ## 1.04 (2026-12-28)
 
 **Pour le téléphone.** Rien ne change sur l'ordinateur ni sur l'écran, qu'il est inutile de réinstaller.
 
 - L'application ne s'installe plus sans votre accord : Android vous demande de confirmer chaque mise à jour.
 - Application adaptée à Android 16. Sur Android 17, la précédente pouvait être signalée comme conçue pour une version trop ancienne.
-- Défaut connu : Google Play Protect signale l'application du téléphone, 1.03 et 1.04, comme « dangereuse ». La cause est recherchée ; [ce qu'il faut savoir](AIDE.md#11-en-cas-de-problème).
+- Défaut connu, corrigé en 1.05 : Google Play Protect signale l'application du téléphone, 1.03 et 1.04, comme « dangereuse ».
 
-*For the phone only: the app no longer installs an update without your consent, and it now targets Android 16. Nothing changes on the PC or on the screen. Known issue: Google Play Protect flags the phone app, 1.03 and 1.04, as harmful; the cause is being looked for ([what to know](HELP.md#11-troubleshooting)).*
+*For the phone only: the app no longer installs an update without your consent, and it now targets Android 16. Nothing changes on the PC or on the screen. Known issue, fixed in 1.05: Google Play Protect flags the phone app, 1.03 and 1.04, as harmful.*
 
 ## 1.03 (2026-12-28)
 

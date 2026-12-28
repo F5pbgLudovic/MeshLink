@@ -3,6 +3,7 @@
 package fr.f5pbg.meshlink;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -25,7 +26,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 public class Gateway extends Activity {
-    private static final int BODY = 0xff080c10, CARD = 0xff181d22, KEY = 0xff262d34, RULE = 0xff2c353d, TEXT = 0xfff0f3f5, SOFT = 0xff97a4ad, AMBER = 0xffffb03a, GOOD = 0xff7be08a, BAD = 0xffff6a4d, DARK = 0xff18140e;
+    static final int BODY = 0xff080c10, CARD = 0xff181d22, KEY = 0xff262d34, RULE = 0xff2c353d, TEXT = 0xfff0f3f5, SOFT = 0xff97a4ad, AMBER = 0xffffb03a, GOOD = 0xff7be08a, BAD = 0xffff6a4d, DARK = 0xff18140e;
     private static final String[] SOURCES = {"Fixe", "GPS", "Ethernet"};
     private static boolean busy; // le travail continue si la page est recreee
     private EditText call, name, user, pass, place;
@@ -36,24 +37,29 @@ public class Gateway extends Activity {
     private int netOn, sourceOn;
     private boolean read;
 
-    private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
-    private GradientDrawable shape(int color, int line, float r) { GradientDrawable g = new GradientDrawable(); g.setColor(color); g.setCornerRadius(dp(r)); if (line != 0) g.setStroke(dp(1), line); return g; }
-    private LinearLayout.LayoutParams at(int w, int top) { LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(w, LinearLayout.LayoutParams.WRAP_CONTENT); p.topMargin = dp(top); return p; }
-    private TextView text(LinearLayout p, String s, float size, int color, int top) {
-        TextView t = new TextView(this);
+    // Formes communes, employees aussi par Update
+    static int dp(Context c, float v) { return Math.round(v * c.getResources().getDisplayMetrics().density); }
+    static GradientDrawable shape(Context c, int color, int line, float r) { GradientDrawable g = new GradientDrawable(); g.setColor(color); g.setCornerRadius(dp(c, r)); if (line != 0) g.setStroke(dp(c, 1), line); return g; }
+    private int dp(float v) { return dp(this, v); }
+    private GradientDrawable shape(int color, int line, float r) { return shape(this, color, line, r); }
+    private static LinearLayout.LayoutParams at(Context c, int w, int top) { LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(w, LinearLayout.LayoutParams.WRAP_CONTENT); p.topMargin = dp(c, top); return p; }
+    private LinearLayout.LayoutParams at(int w, int top) { return at(this, w, top); }
+    static TextView text(LinearLayout p, String s, float size, int color, int top) {
+        TextView t = new TextView(p.getContext());
         t.setText(s); t.setTextSize(size); t.setTextColor(color); t.setLineSpacing(0, 1.15f);
-        p.addView(t, at(-1, top));
+        p.addView(t, at(p.getContext(), -1, top));
         return t;
     }
-    private TextView key(LinearLayout p, String s, boolean main, View.OnClickListener c) {
-        TextView t = new TextView(this);
-        t.setText(s); t.setTextSize(16); t.setGravity(Gravity.CENTER); t.setMinHeight(dp(48)); t.setPadding(dp(14), dp(8), dp(14), dp(8));
+    static TextView key(LinearLayout p, String s, boolean main, View.OnClickListener c) {
+        TextView t = new TextView(p.getContext());
+        int x = dp(p.getContext(), 14), y = dp(p.getContext(), 8);
+        t.setText(s); t.setTextSize(16); t.setGravity(Gravity.CENTER); t.setMinHeight(dp(p.getContext(), 48)); t.setPadding(x, y, x, y);
         look(t, main);
         t.setOnClickListener(c);
         p.addView(t);
         return t;
     }
-    private void look(TextView t, boolean on) { t.setTextColor(on ? DARK : TEXT); t.setSelected(on); t.setBackground(new RippleDrawable(ColorStateList.valueOf(0x40ffffff), shape(on ? AMBER : KEY, 0, 12), null)); }
+    private static void look(TextView t, boolean on) { t.setTextColor(on ? DARK : TEXT); t.setSelected(on); t.setBackground(new RippleDrawable(ColorStateList.valueOf(0x40ffffff), shape(t.getContext(), on ? AMBER : KEY, 0, 12), null)); }
     private LinearLayout card(String title) {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);

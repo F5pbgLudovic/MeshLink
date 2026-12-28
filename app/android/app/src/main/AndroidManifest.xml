@@ -13,8 +13,7 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- Mise a jour par la page GitHub de MeshLink. Jamais sans confirmation : Google Play Protect se mefie des installations silencieuses -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Pas de REQUEST_INSTALL_PACKAGES : une application qui installe elle-meme ses mises a jour est classee dangereuse par Google Play Protect. Le navigateur s'en charge -->
     <application
         android:allowBackup="false"
         android:enableOnBackInvokedCallback="false"
@@ -42,7 +41,6 @@
             android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale"
             android:windowSoftInputMode="adjustResize" />
-        <receiver android:name=".Update" android:exported="false" />
         <service android:name=".Stay" android:exported="false" android:foregroundServiceType="connectedDevice" />
         <receiver android:name=".Wake" android:exported="false">
             <intent-filter>

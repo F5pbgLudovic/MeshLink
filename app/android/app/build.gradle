@@ -11,8 +11,8 @@ android {
         applicationId 'fr.f5pbg.meshlink'
         minSdk 26
         targetSdk 36 // 37 obligerait a demander l'acces au reseau local ; trop ancien, Google Play Protect avertit
-        versionCode 5
-        versionName '1.04'
+        versionCode 6
+        versionName '1.05'
         // Essai des mises a jour avec un faux serveur sur ce PC (adb reverse) : MESHLINK_DEPOT=http://127.0.0.1:port/fichier
         def depot = System.getenv('MESHLINK_DEPOT') ?: ''
         buildConfigField 'String', 'DEPOT', '"' + depot + '"'

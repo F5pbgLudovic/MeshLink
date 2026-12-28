@@ -1,4 +1,4 @@
-# MeshLink V1.04
+# MeshLink V1.05
 
 **Français** · [English](#english) · Aide : [français](AIDE.md), [English](HELP.md) · [Versions](CHANGELOG.md) · [Télécharger](https://github.com/F5pbgLudovic/MeshLink/releases/latest)
 
@@ -16,7 +16,7 @@ La même interface existe pour l'ordinateur et pour le téléphone Android. Les 
 ## Installer
 
 1. Téléchargez **[MeshLink.exe](https://github.com/F5pbgLudovic/MeshLink/releases/latest/download/MeshLink.exe)** et lancez-le. C'est le seul fichier nécessaire sur l'ordinateur (Windows 10 et 11) : il installe l'écran, règle les appareils et contient l'interface pour PC.
-2. Sur un téléphone Android (8 et suivants), ouvrez **[PhoneMeshLink.apk](https://github.com/F5pbgLudovic/MeshLink/releases/latest/download/PhoneMeshLink.apk)**, ou photographiez le code affiché dans la page Applications de MeshLink. Google Play Protect peut la signaler comme « dangereuse » : [ce qu'il faut savoir](AIDE.md#11-en-cas-de-problème).
+2. Sur un téléphone Android (8 et suivants), ouvrez **[PhoneMeshLink.apk](https://github.com/F5pbgLudovic/MeshLink/releases/latest/download/PhoneMeshLink.apk)**, ou photographiez le code affiché dans la page Applications de MeshLink. Si Google Play Protect propose de l'analyser, acceptez : [ce qu'il faut savoir](AIDE.md#11-en-cas-de-problème).
 
 Les programmes ne sont pas signés par une autorité payante : Windows peut afficher « Windows a protégé votre ordinateur » (Informations complémentaires, puis Exécuter quand même), et Android demande d'autoriser l'installation depuis le navigateur.
 
@@ -63,7 +63,7 @@ L'écran peut prévenir 3 à 24 heures avant de fortes rafales ou un orage possi
 - **`PhoneMeshLink.apk`** la montre sur toute la hauteur du téléphone, qui se relie directement à la passerelle, sans dépendre de l'ordinateur. Le réveil et le minuteur sonnent même application fermée.
 - **Tous les réglages de Meshtastic** de la passerelle se font depuis l'ordinateur ou le téléphone, puis sont relus et contrôlés.
 - **Deux réseaux au choix** : [Gaulix](https://gaulix.fr), réseau francophone (compte à demander à l'association), ou le serveur public de Meshtastic, sans compte.
-- **Mises à jour** automatiques ou manuelles, prises dans les [Releases](https://github.com/F5pbgLudovic/MeshLink/releases) de ce dépôt et contrôlées par leur empreinte SHA-256.
+- **Mises à jour** automatiques ou manuelles, prises dans les [Releases](https://github.com/F5pbgLudovic/MeshLink/releases) de ce dépôt. Sur l'ordinateur, leur empreinte SHA-256 est contrôlée. Sur le téléphone, MeshLink annonce la nouvelle version, et c'est vous qui l'ouvrez depuis le navigateur.
 
 ![Réglages de Meshtastic](docs/parametres.png)
 
@@ -99,7 +99,7 @@ The same interface is available for Windows and Android, and all three work at t
 ### Install
 
 1. Download **[MeshLink.exe](https://github.com/F5pbgLudovic/MeshLink/releases/latest/download/MeshLink.exe)** and run it. It is the only file you need on the PC (Windows 10 and 11): it installs the screen, sets up the devices and contains the PC interface.
-2. On an Android phone (8 or later), open **[PhoneMeshLink.apk](https://github.com/F5pbgLudovic/MeshLink/releases/latest/download/PhoneMeshLink.apk)**, or scan the QR code shown by MeshLink. Google Play Protect may flag it as harmful: [what to know](HELP.md#11-troubleshooting).
+2. On an Android phone (8 or later), open **[PhoneMeshLink.apk](https://github.com/F5pbgLudovic/MeshLink/releases/latest/download/PhoneMeshLink.apk)**, or scan the QR code shown by MeshLink. If Google Play Protect offers to scan it, accept: [what to know](HELP.md#11-troubleshooting).
 
 The programs are not signed by a paid authority: Windows may say it protected your PC (More info, then Run anyway), and Android asks you to allow installation from the browser. The [help](HELP.md#2-first-installation) goes through each step, with a [troubleshooting table](HELP.md#11-troubleshooting).
 
@@ -111,7 +111,7 @@ The programs are not signed by a paid authority: Windows may say it protected yo
 - **MeshLink PC** (Windows) and **PhoneMeshLink** (Android) show the same interface. The phone connects straight to the gateway and never needs the PC.
 - **All Meshtastic settings** of the gateway, from the PC or the phone, read back and checked.
 - **Networks**: [Gaulix](https://gaulix.fr) (French-speaking, account needed) or the public Meshtastic server. The region is always EU_868.
-- **Updates** automatic or manual, from the Releases of this repository, checked by their SHA-256 digest.
+- **Updates** automatic or manual, from the Releases of this repository. On the PC, their SHA-256 digest is checked. On the phone, MeshLink tells you about the new version and you open it from the browser.
 
 ### Good to know
 

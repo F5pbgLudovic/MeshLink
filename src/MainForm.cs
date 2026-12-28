@@ -13,7 +13,7 @@ namespace MeshLink
 {
     public class MainForm : Form
     {
-        public const string Version = "1.04";
+        public const string Version = "1.05";
         const string GaulixPage = "https://gaulix.fr/docs-parametrage/";
         readonly bool demo; bool busy; Thread work;
         readonly Panel[] pages = new Panel[4]; readonly FlatKey[] nav = new FlatKey[4];
