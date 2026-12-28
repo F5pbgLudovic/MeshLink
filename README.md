@@ -1,4 +1,4 @@
-# MeshLink V1.03
+# MeshLink V1.04
 
 **Français** · [English](#english) · Aide : [français](AIDE.md), [English](HELP.md) · [Versions](CHANGELOG.md) · [Télécharger](https://github.com/F5pbgLudovic/MeshLink/releases/latest)
 
@@ -16,7 +16,7 @@ La même interface existe pour l'ordinateur et pour le téléphone Android. Les 
 ## Installer
 
 1. Téléchargez **[MeshLink.exe](https://github.com/F5pbgLudovic/MeshLink/releases/latest/download/MeshLink.exe)** et lancez-le. C'est le seul fichier nécessaire sur l'ordinateur (Windows 10 et 11) : il installe l'écran, règle les appareils et contient l'interface pour PC.
-2. Sur un téléphone Android (8 et suivants), ouvrez **[PhoneMeshLink.apk](https://github.com/F5pbgLudovic/MeshLink/releases/latest/download/PhoneMeshLink.apk)**, ou photographiez le code affiché dans la page Applications de MeshLink.
+2. Sur un téléphone Android (8 et suivants), ouvrez **[PhoneMeshLink.apk](https://github.com/F5pbgLudovic/MeshLink/releases/latest/download/PhoneMeshLink.apk)**, ou photographiez le code affiché dans la page Applications de MeshLink. Google Play Protect peut la signaler comme « dangereuse » : [ce qu'il faut savoir](AIDE.md#11-en-cas-de-problème).
 
 Les programmes ne sont pas signés par une autorité payante : Windows peut afficher « Windows a protégé votre ordinateur » (Informations complémentaires, puis Exécuter quand même), et Android demande d'autoriser l'installation depuis le navigateur.
 
@@ -87,7 +87,7 @@ Licence [GPL v3](LICENSE). Composants et données tiers : [THIRD-PARTY-NOTICES.m
 
 ## English
 
-[Français](#meshlink-v103) · **[Help in English](HELP.md)** · [Versions](CHANGELOG.md) · [Download](https://github.com/F5pbgLudovic/MeshLink/releases/latest)
+[Français](README.md) · **[Help in English](HELP.md)** · [Versions](CHANGELOG.md) · [Download](https://github.com/F5pbgLudovic/MeshLink/releases/latest)
 
 MeshLink installs and sets up a small, complete **Meshtastic** station from Windows, with no command line:
 
@@ -99,7 +99,7 @@ The same interface is available for Windows and Android, and all three work at t
 ### Install
 
 1. Download **[MeshLink.exe](https://github.com/F5pbgLudovic/MeshLink/releases/latest/download/MeshLink.exe)** and run it. It is the only file you need on the PC (Windows 10 and 11): it installs the screen, sets up the devices and contains the PC interface.
-2. On an Android phone (8 or later), open **[PhoneMeshLink.apk](https://github.com/F5pbgLudovic/MeshLink/releases/latest/download/PhoneMeshLink.apk)**, or scan the QR code shown by MeshLink.
+2. On an Android phone (8 or later), open **[PhoneMeshLink.apk](https://github.com/F5pbgLudovic/MeshLink/releases/latest/download/PhoneMeshLink.apk)**, or scan the QR code shown by MeshLink. Google Play Protect may flag it as harmful: [what to know](HELP.md#11-troubleshooting).
 
 The programs are not signed by a paid authority: Windows may say it protected your PC (More info, then Run anyway), and Android asks you to allow installation from the browser. The [help](HELP.md#2-first-installation) goes through each step, with a [troubleshooting table](HELP.md#11-troubleshooting).
 

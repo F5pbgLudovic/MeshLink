@@ -18,6 +18,7 @@ import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
@@ -27,8 +28,6 @@ public class Gateway extends Activity {
     private static final int BODY = 0xff080c10, CARD = 0xff181d22, KEY = 0xff262d34, RULE = 0xff2c353d, TEXT = 0xfff0f3f5, SOFT = 0xff97a4ad, AMBER = 0xffffb03a, GOOD = 0xff7be08a, BAD = 0xffff6a4d, DARK = 0xff18140e;
     private static final String[] SOURCES = {"Fixe", "GPS", "Ethernet"};
     private static boolean busy; // le travail continue si la page est recreee
-    private static boolean open;
-    static boolean used() { return open || busy; } // pas de mise a jour avant la fermeture de la page : on peut en sortir pour obtenir un compte, puis y revenir
     private EditText call, name, user, pass, place;
     private TextView state, account, save, get, placeHelp, eye;
     private TextView[] net, source;
@@ -97,7 +96,6 @@ public class Gateway extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         Core.start(this);
-        open = true;
         ScrollView s = new ScrollView(this);
         s.setBackgroundColor(BODY);
         s.setFillViewport(true);
@@ -146,12 +144,15 @@ public class Gateway extends Activity {
         form.addView(foot, at(-1, 18));
         save = key(foot, "Enregistrer dans le boîtier", true, v -> write());
         save.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(54)));
-        setContentView(s);
+        FrameLayout r = new FrameLayout(this);
+        r.setBackgroundColor(BODY);
+        r.setFitsSystemWindows(true); // depuis Android 15, la page passe sous les barres et le clavier : le formulaire se retrecit, et garde a la vue le champ touche
+        r.addView(s);
+        setContentView(r);
         refresh();
         if (busy) watch(); else read();
     }
     @Override protected void onStop() { super.onStop(); if (busy) Stay.begin(this); } // le travail continue hors de l'ecran
-    @Override protected void onDestroy() { super.onDestroy(); open = false; }
     private void refresh() {
         for (int i = 0; i < net.length; i++) look(net[i], i == netOn);
         for (int i = 0; i < source.length; i++) look(source[i], i == sourceOn);

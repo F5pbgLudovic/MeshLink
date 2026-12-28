@@ -1,4 +1,4 @@
-# MeshLink 1.03: help
+# MeshLink 1.04: help
 
 *[Français](AIDE.md) · [Overview](README.md#english) · [Versions](CHANGELOG.md) · [Download](https://github.com/F5pbgLudovic/MeshLink/releases/latest)*
 
@@ -246,7 +246,7 @@ Alarms, timer and alerts only ring while the program is open, even reduced near 
 
 ## 7. On the phone
 
-1. Scan the QR code of the « Applications » page, or open **[PhoneMeshLink.apk](https://github.com/F5pbgLudovic/MeshLink/releases/latest/download/PhoneMeshLink.apk)** on the phone. Android asks you to allow installation from the browser.
+1. Scan the QR code of the « Applications » page, or open **[PhoneMeshLink.apk](https://github.com/F5pbgLudovic/MeshLink/releases/latest/download/PhoneMeshLink.apk)** on the phone. Android asks you to allow installation from the browser. Google Play Protect may flag it as harmful: see [Troubleshooting](#11-troubleshooting).
 2. Connect the phone to the **Wi-Fi of the router the gateway is plugged into**. It finds the gateway by itself and does not need the PC.
 
 | « Appli » menu | Choices |
@@ -308,7 +308,7 @@ For wind, most false alerts were within 10 km/h of the limit. For thunderstorms,
 |---|---|
 | MeshLink | when it opens; the new version is used the next time you run it. Setting in the « Applications » page |
 | MeshLink PC | when it opens, then every day; it restarts by itself when you are not using it |
-| Phone | once a day; Android asks for confirmation, at least the first time |
+| Phone | once a day; Android asks you to confirm before installing |
 | Screen | never by itself: plug it into the PC over USB, open MeshLink, then click « Mettre à jour l'interface de l'écran ». Your settings are kept |
 
 To look right away: « Réglages » > « Appli » > « Mises à jour » > « Chercher ». A file is only installed if its SHA-256 digest is the one given by GitHub.
@@ -330,6 +330,7 @@ To look right away: « Réglages » > « Appli » > « Mises à jour » > « Che
 | A dash instead of the SFI | hamqsl.com is not giving this value for now; it will come back by itself |
 | The screen stays black | a short press on the top button |
 | No sound | « Essayer le buzzer », in the « Appareils » page. Messages make no sound at night |
+| Google Play Protect flags the phone app as harmful | this happens with 1.03 and 1.04, and the cause is being looked for. The app is not on the Play Store; its [source code is public](https://github.com/F5pbgLudovic/MeshLink). Take it only from this GitHub page, which shows the SHA-256 digest of each file. The warning leaves you the choice under « Plus de détails » (more details): it is up to you. Keep Play Protect turned on |
 | The phone alarm does not ring | allow MeshLink notifications and exclude it from Android battery saving |
 | Update: « ce dossier est protégé » (protected folder) | move MeshLink.exe to a folder of yours, such as Documents |
 

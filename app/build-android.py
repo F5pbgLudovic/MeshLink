@@ -1,5 +1,5 @@
 # Compile dist/PhoneMeshLink.apk : python app/build-android.py
-# Il faut un JDK 17, Gradle 8.7 et le SDK Android (platforms;android-34, ndk;26.1.10909125, cmake;3.22.1).
+# Il faut un JDK 17, Gradle 8.7 et le SDK Android (platforms;android-36, ndk;26.1.10909125, cmake;3.22.1).
 # MESHLINK_TOOLCHAIN : dossier qui contient jdk, gradle et sdk ; LVGL_DIR : sources de LVGL 9.3.0.
 import os, secrets, shutil, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

@@ -12,7 +12,6 @@ public class Wake extends BroadcastReceiver {
         if ("reveil".equals(i.getAction())) { Core.log("sonnerie : heure atteinte"); if (Core.screen == null) Stay.begin(c); }
         else Core.arm();
         String a = i.getAction();
-        if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) c.getSharedPreferences("maj", 0).edit().remove("confirme").apply(); // la prochaine pourra peut-etre se faire seule
         if ((Intent.ACTION_MY_PACKAGE_REPLACED.equals(a) || Intent.ACTION_BOOT_COMPLETED.equals(a)) && (Core.state() & 4) != 0) Stay.begin(c); // rester relie
     }
 }

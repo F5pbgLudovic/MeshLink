@@ -12,6 +12,7 @@ import android.view.MotionEvent;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.WindowManager;
+import android.widget.FrameLayout;
 import java.util.Collections;
 
 public class Main extends Activity implements SurfaceHolder.Callback {
@@ -37,7 +38,10 @@ public class Main extends Activity implements SurfaceHolder.Callback {
                 Core.touch((int) e.getX(), (int) e.getY(), a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_MOVE);
             return true;
         });
-        setContentView(face = v);
+        FrameLayout r = new FrameLayout(this);
+        r.setFitsSystemWindows(true); // depuis Android 15, la page passe sous les barres du telephone : la facade reste entre elles
+        r.addView(face = v);
+        setContentView(r);
     }
     @Override protected void onStart() {
         super.onStart();
@@ -53,7 +57,6 @@ public class Main extends Activity implements SurfaceHolder.Callback {
         Core.screen = null;
         if ((Core.state() & 71) != 0) Stay.begin(this); // rester relie, sonnerie ou rappel en cours, reglages en route vers l'appareil
         Core.run(false, Stay.on);
-        Update.left();
     }
     /** Applique l'etat du coeur : veille, ecran de verrouillage, autorisations. */
     void apply() {

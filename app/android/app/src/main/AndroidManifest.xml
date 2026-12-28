@@ -13,15 +13,17 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- Mise a jour par la page GitHub de MeshLink -->
+    <!-- Mise a jour par la page GitHub de MeshLink. Jamais sans confirmation : Google Play Protect se mefie des installations silencieuses -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <application
         android:allowBackup="false"
+        android:enableOnBackInvokedCallback="false"
         android:icon="@mipmap/icon"
         android:label="MeshLink"
         android:usesCleartextTraffic="${essai}"
         android:theme="@style/Face">
+        <!-- Tablettes : garder la page en hauteur -->
+        <property android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY" android:value="true" />
         <activity
             android:name=".Main"
             android:exported="true"

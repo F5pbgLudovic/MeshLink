@@ -1,4 +1,4 @@
-# MeshLink 1.03 : aide
+# MeshLink 1.04 : aide
 
 *[English](HELP.md) · [Présentation](README.md) · [Versions](CHANGELOG.md) · [Télécharger](https://github.com/F5pbgLudovic/MeshLink/releases/latest)*
 
@@ -243,7 +243,7 @@ Réveil, minuteur et alertes ne sonnent que si le programme est ouvert, même r�
 
 ## 7. Sur le téléphone
 
-1. Photographiez le code de la page Applications, ou ouvrez **[PhoneMeshLink.apk](https://github.com/F5pbgLudovic/MeshLink/releases/latest/download/PhoneMeshLink.apk)** sur le téléphone. Android demande d'autoriser l'installation depuis le navigateur.
+1. Photographiez le code de la page Applications, ou ouvrez **[PhoneMeshLink.apk](https://github.com/F5pbgLudovic/MeshLink/releases/latest/download/PhoneMeshLink.apk)** sur le téléphone. Android demande d'autoriser l'installation depuis le navigateur. Google Play Protect peut la signaler comme « dangereuse » : voyez [En cas de problème](#11-en-cas-de-problème).
 2. Reliez le téléphone au **Wi-Fi de la box où la passerelle est branchée**. Il la trouve tout seul et n'a pas besoin de l'ordinateur.
 
 | Menu « Appli » | Choix |
@@ -305,7 +305,7 @@ Pour le vent, la plupart des fausses alertes étaient à moins de 10 km/h du seu
 |---|---|
 | MeshLink | à l'ouverture ; la nouvelle version sert au lancement suivant. Réglage dans la page Applications |
 | MeshLink PC | à l'ouverture, puis chaque jour ; il se relance seul quand vous ne l'utilisez pas |
-| Téléphone | une fois par jour ; Android demande une confirmation, au moins la première fois |
+| Téléphone | une fois par jour ; Android vous demande de confirmer avant d'installer |
 | Écran | jamais seul : branchez-le en USB, ouvrez MeshLink, puis cliquez sur « Mettre à jour l'interface de l'écran ». Vos réglages sont conservés |
 
 Pour chercher tout de suite : Réglages > Appli > Mises à jour > « Chercher ». Un fichier n'est installé que si son empreinte SHA-256 est celle annoncée par GitHub.
@@ -327,6 +327,7 @@ Pour chercher tout de suite : Réglages > Appli > Mises à jour > « Chercher »
 | Un tiret à la place du SFI | hamqsl.com ne donne pas cette valeur pour l'instant ; elle reviendra seule |
 | L'écran reste noir | un appui bref sur le bouton du dessus |
 | Aucun son | « Essayer le buzzer », dans la page Appareils. Les messages ne sonnent pas la nuit |
+| Google Play Protect signale l'application du téléphone comme « dangereuse » | c'est le cas de la 1.03 et de la 1.04, et la cause est recherchée. L'application n'est pas sur le Play Store ; son [code est public](https://github.com/F5pbgLudovic/MeshLink). Prenez-la seulement sur cette page GitHub, où l'empreinte SHA-256 de chaque fichier est affichée. L'alerte laisse le choix sous « Plus de détails » : à vous de décider. Gardez Play Protect activé |
 | Le réveil du téléphone ne sonne pas | autorisez les notifications de MeshLink et retirez-le des économies de batterie d'Android |
 | Mise à jour : « ce dossier est protégé » | déplacez MeshLink.exe dans un dossier à vous, par exemple Documents |
 

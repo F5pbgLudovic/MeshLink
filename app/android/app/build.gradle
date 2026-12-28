@@ -5,14 +5,14 @@ if (rootProject.file('cle.properties').exists()) rootProject.file('cle.propertie
 layout.buildDirectory = file('../../../_build/android/app')
 android {
     namespace 'fr.f5pbg.meshlink'
-    compileSdk 34
+    compileSdk 36
     ndkVersion '26.1.10909125'
     defaultConfig {
         applicationId 'fr.f5pbg.meshlink'
         minSdk 26
-        targetSdk 34
-        versionCode 4
-        versionName '1.03'
+        targetSdk 36 // 37 obligerait a demander l'acces au reseau local ; trop ancien, Google Play Protect avertit
+        versionCode 5
+        versionName '1.04'
         // Essai des mises a jour avec un faux serveur sur ce PC (adb reverse) : MESHLINK_DEPOT=http://127.0.0.1:port/fichier
         def depot = System.getenv('MESHLINK_DEPOT') ?: ''
         buildConfigField 'String', 'DEPOT', '"' + depot + '"'
