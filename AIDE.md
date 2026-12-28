@@ -39,7 +39,7 @@ La région réglée est toujours EU_868. Deux réseaux au choix :
 
 ## 2. Première installation
 
-1. **Vissez les antennes LoRa sur les deux appareils avant de les alimenter.** Émettre sans antenne peut abîmer la radio.
+1. **Vissez l'antenne de la passerelle avant de l'alimenter.** Émettre sans antenne peut abîmer la radio. L'écran D1L n'a pas d'antenne à visser ; si le vôtre est livré avec une antenne séparée (version « for Meshtastic »), vissez-la aussi.
 2. Téléchargez **[MeshLink.exe](https://github.com/F5pbgLudovic/MeshLink/releases/latest/download/MeshLink.exe)** et lancez-le. Si Windows affiche « Windows a protégé votre ordinateur », cliquez sur « Informations complémentaires », puis « Exécuter quand même » : le programme n'est pas signé par une autorité payante.
 3. Branchez l'écran et la passerelle à l'ordinateur en USB. Une passerelle déjà en service peut rester à sa place, reliée à la box : MeshLink la trouve sur le réseau.
 

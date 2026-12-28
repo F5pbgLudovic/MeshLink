@@ -42,7 +42,7 @@ The region is always EU_868. Two networks to choose from:
 
 ## 2. First installation
 
-1. **Screw the LoRa antennas onto both devices before powering them.** Transmitting without an antenna can damage the radio.
+1. **Screw the antenna onto the gateway before powering it.** Transmitting without an antenna can damage the radio. The D1L screen has no antenna to screw on; if yours came with a separate antenna (the « for Meshtastic » version), screw it on too.
 2. Download **[MeshLink.exe](https://github.com/F5pbgLudovic/MeshLink/releases/latest/download/MeshLink.exe)** and run it. If Windows says it protected your PC, click « More info », then « Run anyway »: the program is not signed by a paid authority.
 3. Plug the screen and the gateway into the PC over USB. A gateway already in service can stay where it is, connected to your router: MeshLink finds it on the network.
 

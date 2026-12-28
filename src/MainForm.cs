@@ -75,7 +75,7 @@ namespace MeshLink
         void PageDevices(Panel p)
         {
             Lab(p, "Vos appareils", 24, 20, 600, 34, Look.F(17, true), Look.Text);
-            Lab(p, "En USB, ou par le réseau Ethernet pour la passerelle. Vissez les antennes LoRa avant d'alimenter.", 24, 56, 710, 22, Look.F(10), Look.Soft);
+            Lab(p, "En USB, ou par le réseau Ethernet pour la passerelle. Vissez son antenne avant de l'alimenter.", 24, 56, 710, 22, Look.F(10), Look.Soft);
             var a = new CardPanel { Bounds = new Rectangle(24, 92, 712, 300) }; p.Controls.Add(a);
             var img = Assembly.GetExecutingAssembly().GetManifestResourceStream("ecran.png");
             if (img != null) a.Controls.Add(new PictureBox { Image = Image.FromStream(img), SizeMode = PictureBoxSizeMode.Zoom, Bounds = new Rectangle(20, 20, 260, 260), BackColor = Look.Card });
