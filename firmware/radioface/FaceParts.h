@@ -1,5 +1,5 @@
 // MeshLink - (c) 2026 F5PBG - GPL v3
-// Ce que partagent RadioFace.cpp, FacePages.cpp et FaceMore.cpp : polices, couleurs, codes d'action, traces et petites fonctions.
+// Ce que partagent RadioFace.cpp, FacePages.cpp, FaceMore.cpp et FaceTide.cpp : polices, couleurs, codes d'action, traces et petites fonctions.
 #pragma once
 #include "RadioFace.h"
 #include "RadioData.h"
@@ -29,7 +29,8 @@ static const int WEST = -169, NORTH = 84, MAPW = 456, MAPH = 182; // carte : 360
 // Codes d'action
 enum { A_VIEW = 0, A_READ = 100, A_STATION = 200, A_PHRASE = 600, A_CLOSE = 700, A_REPLY, A_CHAN, A_SEND, A_CLASSIC, A_BANNER, A_NIGHT = 790, A_WX = 800, A_AL = 820, A_BAND = 850, A_PLACE = 860, A_FIXED, A_GPS, A_ETH, A_TIM = 870, A_APP = 900, A_OPT = 1000, // A_OPT + menu * 200 + ligne * 40 + choix
        A_PAGE = 2000, A_STAY = 2010, A_DAY = 2020, A_DX = 2040, A_SEEN = 2090, A_GUARD = 2100, // A_GUARD + ligne * 10 + choix
-       A_ISS = 2200, A_SKY = 2240, A_ISSET = 2250, A_CT = 2300, A_CTSET = 2350 }; // passage choisi, carte ou ciel, reglages ; concours choisi, reglages
+       A_ISS = 2200, A_SKY = 2240, A_ISSET = 2250, A_CT = 2300, A_CTSET = 2350, // passage choisi, carte ou ciel, reglages ; concours choisi, reglages
+       A_TIDE = 2400, A_SPOT = 2420, A_DROP = 2430, A_TOWN = 2440 }; // marees : jour choisi ; lieu choisi, lieu retire, reponse choisie
 enum { GD_GUST, GD_STORM, GD_LEAD, GD_HOW, GD_NIGHT, GD_TRY }; // lignes de la page Vent et orage
 
 static const char *const DAYS[7] = {"dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"};

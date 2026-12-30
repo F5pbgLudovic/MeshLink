@@ -6,6 +6,17 @@ Une version comprend toujours MeshLink (Windows), MeshLink PC, l'application And
 
 Seule la dernière version est à télécharger : elle contient tout ce que les précédentes ont apporté. Le code source de chacune reste dans les [étiquettes du dépôt](https://github.com/F5pbgLudovic/MeshLink/tags). *Only the latest version is offered for download, and it includes everything below; the source code of each version stays under the repository tags.*
 
+## 1.06 (2026-12-30)
+
+**À réinstaller sur l'écran** : branchez-le en USB, ouvrez MeshLink, puis « Mettre à jour l'interface de l'écran ».
+
+- Nouvelle page à glisser, **Marées** : heures et hauteurs des pleines et des basses mers pendant quinze jours, courbe du jour et coefficients. Tout est calculé dans l'appareil, sans Internet, pour 2 200 ports.
+- Le lieu est au départ le port le plus proche de l'appareil. Tout autre lieu se choisit par son nom : un port, ou une ville trouvée par Internet.
+- Sur le téléphone, la page peut suivre votre position, si vous l'autorisez. Cette position reste dans le téléphone.
+- Corrigé : la page Appareils de MeshLink demandait de visser une antenne sur l'écran, qui n'en a pas besoin. Seule celle de la passerelle est à visser.
+
+*New sliding page, **Tides**: times and heights of high and low water for fifteen days, curve of the day and French tide coefficients, worked out in the device without the Internet for 2,200 ports. The nearest port is used at first; any other place can be chosen by its name, and on the phone the page can follow your position if you allow it. Fixed: MeshLink asked you to screw an antenna onto the screen, which does not need one. The screen must be updated over USB.*
+
 ## 1.05 (2026-12-28)
 
 **Pour le téléphone.** Rien ne change sur l'ordinateur ni sur l'écran, qu'il est inutile de réinstaller.

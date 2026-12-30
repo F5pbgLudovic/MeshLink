@@ -65,6 +65,7 @@ RadioFace *RadioFace::create(Host *h)
     F->timerLoad();
     F->guardLoad();
     F->moreLoad();
+    F->coastLoad();
     uint8_t dark = 0;
     F->off = h->load("off", &dark, 1) && dark == 1; // eteint avant une coupure : le rester
     F->scr = lv_obj_create(nullptr);
@@ -169,7 +170,7 @@ void RadioFace::message(uint32_t from, uint32_t to, uint8_t ch, uint32_t t, cons
     alertEnd = stay ? (lv_tick_get() + stay * 1000) | 1 : 0;
     light(host->dayBrightness());
     lv_display_trigger_activity(nullptr);
-    if (opt(2, 1, 1) || view == Write || view == Device) { // ne jamais interrompre une saisie
+    if (opt(2, 1, 1) || typing()) { // ne jamais interrompre une saisie
         if (view == Night) show(Home);
         pending = A_BANNER;
     } else {
@@ -1248,6 +1249,12 @@ void RadioFace::typed(const char *s)
 {
     if (off || pending >= 0) return;
     if (view == Device) { host->write(s); return; }
+    if (view == Search) { // Entree : le premier port, sinon la ville par Internet ; ou la premiere ville trouvee
+        if (*s != '\r') searchKey(s);
+        else if (ask[0] && (townMode ? townN > 0 && townMode == 2 : founds > 0)) pending = A_TOWN;
+        else searchGo();
+        return;
+    }
     size_t l = strlen(buf);
     const bool erase = *s == '\b', enter = *s == '\r';
     if (view != Write) { // taper ouvre la page Ecrire, ou repond au message affiche
@@ -1272,7 +1279,7 @@ void RadioFace::back(void)
     else if (view == Device) pending = DEVICE + 1;
     else if (view == Forecasts && fcDay >= 0) pending = A_DAY + 9; // d'abord les quatre jours
     else if (view == Warn) pending = A_SEEN;
-    else pending = A_VIEW + (view == Place || view == Weather ? Set5 : view == Guards ? guardFrom : view == IssSet ? issFrom : view == ContestSet ? Contests : Home);
+    else pending = A_VIEW + (view == Place || view == Weather ? Set5 : view == Guards ? guardFrom : view == IssSet ? issFrom : view == ContestSet ? Contests : view == Search ? Shores : view == Shores ? Tides : Home);
 }
 void RadioFace::bWrite(void)
 {
@@ -1879,7 +1886,7 @@ void RadioFace::bSettings(int m)
             lv_obj_scroll_to_x(row, to < 0 ? 0 : to > end ? end : to, LV_ANIM_OFF);
         } else x = rx;
         if (m == 0 && l < 3) { // pages a glisser
-            static const char *const P[3][3] = {{"Minuteur", "Météo", "Carte"}, {"ISS", "Concours"}, {"Après 3 min", "Jamais"}}, *const Q[3] = {"Pages, en glissant le doigt", "Pages, suite", "Retour à l'horloge"};
+            static const char *const P[3][3] = {{"Minuteur", "Météo", "Carte"}, {"ISS", "Concours", "Marées"}, {"Après 3 min", "Jamais"}}, *const Q[3] = {"Pages, en glissant le doigt", "Pages, suite", "Retour à l'horloge"};
             x = 190;
             text(scr, x, y, 280, F18, C(SOFT), Q[l]);
             for (int i = 0; i < 3 && P[l][i]; i++) {
@@ -1926,6 +1933,7 @@ void RadioFace::build(void)
     memset(info, 0, sizeof(info));
     memset(lIss, 0, sizeof(lIss));
     memset(lCt, 0, sizeof(lCt));
+    memset(lTd, 0, sizeof(lTd));
     memset(lDig, 0, sizeof(lDig));
     memset(preset, 0, sizeof(preset));
     memset(beacon, 0, sizeof(beacon));
@@ -1954,6 +1962,9 @@ void RadioFace::build(void)
     case Contests: bContests(); break;
     case IssSet: bIssSet(); break;
     case ContestSet: bContestSet(); break;
+    case Tides: bTides(); break;
+    case Shores: bShores(); break;
+    case Search: bSearch(); break;
     case Device: host->page(); break;
     case Classic: break;
     default: bSettings(view - Set1);
@@ -1984,6 +1995,8 @@ void RadioFace::show(View v)
     if (v == Iss && view != Iss && view != IssSet) { issPick = 0; issUp = issRun = false; }
     if (v == Contests && view != Contests && view != ContestSet) ctPick = 0;
     if (v == IssSet && view != IssSet) issFrom = view;
+    if (v == Tides && view != Tides) { tdDay = 0; if (co.pick == 9 && view != Shores) host->locate(1); }
+    if (v == Search && view != Search) { ask[0] = 0; townMode = 0; }
     if (sheet(v)) rest = v;
     if (view == Warn && v != Warn && warnTest) seen();
     view = v;
@@ -2062,9 +2075,11 @@ void RadioFace::update(void)
         setText(lNow, clockText);
         if (tim.state != T_RUN) timerTexts(); // en marche, a chaque seconde du decompte
     }
-    if (view == Forecasts || view == Warn || view == Iss || view == Contests) { clockTexts(); setText(lNow, clockText); }
+    if (view == Forecasts || view == Warn || view == Iss || view == Contests || view == Tides) { clockTexts(); setText(lNow, clockText); }
     if (view == Iss) issTexts(false);
     if (view == Contests) ctTexts(false);
+    if (view == Tides) tideTexts(false);
+    if (view == Search && townMode == 1 && lv_tick_elaps(askAt) > 45000) towns(ask, nullptr, -1); // liaison perdue en route
     if (view == World) {
         if (n && gmt(n, &t)) sprintf(a, "%02d:%02d UTC", t.tm_hour % 24, t.tm_min % 60);
         else strcpy(a, "--:-- UTC");
@@ -2360,7 +2375,7 @@ void RadioFace::act(int c)
             banner = box(scr, 12, 6, 456, 68, 0, 8);
             lv_obj_set_style_bg_color(banner, lum(), 0);
             lv_obj_add_flag(banner, LV_OBJ_FLAG_CLICKABLE);
-            lv_obj_add_event_cb(banner, onClick, LV_EVENT_CLICKED, (void *)(intptr_t)(view == Write || view == Device ? A_VIEW + view : A_READ + msgs - 1));
+            lv_obj_add_event_cb(banner, onClick, LV_EVENT_CLICKED, (void *)(intptr_t)(typing() ? A_VIEW + view : A_READ + msgs - 1));
             snprintf(s, sizeof(s), "%s, %s", nameOf(m.from, n, sizeof(n)), m.direct ? "privé" : chanName(m.ch));
             text(banner, 14, 6, 428, F21, C(0x171412), s);
             text(banner, 14, 34, 428, F21, C(0x171412), m.text);

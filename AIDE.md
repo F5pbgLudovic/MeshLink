@@ -1,4 +1,4 @@
-# MeshLink 1.05 : aide
+# MeshLink 1.06 : aide
 
 *[English](HELP.md) · [Présentation](README.md) · [Versions](CHANGELOG.md) · [Télécharger](https://github.com/F5pbgLudovic/MeshLink/releases/latest)*
 
@@ -123,7 +123,7 @@ Elle reste complète : Réglages > « Meshtastic ». Un onglet à droite ramène
 
 Glissez le doigt **vers la droite** pour passer à la page suivante, **vers la gauche** pour revenir :
 
-**Horloge › Minuteur › Météo › Carte › ISS › Concours**
+**Horloge › Minuteur › Météo › Marées › Carte › ISS › Concours**
 
 Depuis l'horloge, glisser vers la gauche mène directement aux concours. La flèche en haut à gauche ramène à l'horloge, comme trois minutes sans toucher l'écran. Chaque page peut se masquer dans Réglages > Horloge.
 
@@ -143,6 +143,18 @@ Depuis l'horloge, glisser vers la gauche mène directement aux concours. La flè
 
 - **Météo des antennes** : quatre jours de prévisions. Touchez un jour pour le voir heure par heure, touchez encore pour revenir. La cloche ouvre les réglages de [l'alerte](#9-lalerte-de-vent-et-dorage).
 - **Carte** : le jour, la nuit et la ligne grise, votre carré et les derniers DX. Touchez un DX, sur la carte ou dans la liste, pour voir son trajet, sa distance et son cap. L'heure de cette page est en UTC.
+
+### Marées
+
+![Marées, lieu et recherche d'un autre lieu](docs/ecran-marees.png)
+
+- L'heure et la hauteur des **pleines et des basses mers** pendant quinze jours, avec le coefficient pour les ports français de l'Atlantique et de la Manche. Touchez un jour pour voir sa courbe, touchez-le encore pour revenir à aujourd'hui. Loin de chez vous, les heures sont celles du port.
+- **Le lieu** est au départ le port le plus proche de l'écran ou, sur l'ordinateur et le téléphone, de l'appareil relié. La touche en haut à droite permet d'en choisir un autre : « Autre lieu », puis les premières lettres d'un port. Il y en a 2 200 dans le monde, dont une centaine en France et outre-mer.
+- **Une ville qui n'est pas dans la liste** : écrivez son nom et touchez « chercher ». Elle est trouvée par Internet, puis MeshLink prend le port le plus proche. Les huit derniers lieux restent dans la liste ; la croix en retire un.
+- **Sur le téléphone**, « Position du téléphone » suit vos déplacements, si vous l'autorisez.
+- **Précision** : tout est calculé dans l'appareil, sans Internet. Comparé aux horaires publiés pour janvier 2027, l'écart en grande marée est de 3 minutes et 8 cm à Brest, et reste sous 10 minutes et 30 cm à Cherbourg, à La Rochelle et à Saint-Malo. En petite marée, ou au Havre où la mer reste haute longtemps, l'heure de la pleine mer peut s'écarter d'une demi-heure, parfois davantage. Le vent et la pression changent aussi l'heure et la hauteur.
+- Dans un golfe, une rivière ou un estuaire, la mer est pleine plus tard qu'au port le plus proche.
+- **Ne vous en servez ni pour naviguer, ni pour une sortie à pied** : prenez les horaires officiels, en France ceux du [SHOM](https://maree.shom.fr).
 
 ### ISS, concours
 
@@ -166,7 +178,7 @@ Cinq menus, en bas de la page Réglages. La valeur de départ est en gras.
 | Heure principale | **Locale**, UTC |
 | Chiffres | **Modernes**, 7 segments |
 | Sous l'heure | **Date**, Soleil, Dernier message |
-| Pages, en glissant le doigt | Minuteur, Météo, Carte, ISS, Concours : **toutes** |
+| Pages, en glissant le doigt | Minuteur, Météo, Carte, ISS, Concours, Marées : **toutes** |
 | Retour à l'horloge | **Après 3 min**, Jamais |
 
 **Style**
@@ -324,11 +336,14 @@ Pour chercher tout de suite : Réglages > Appli > Mises à jour > « Chercher »
 | « Heure en attente du réseau » | l'écran attend que deux stations donnent la même heure. Avec le Wi-Fi, il la reçoit d'Internet |
 | Sigle Wi-Fi barré | vérifiez le nom et le mot de passe ; l'écran ne connaît que le Wi-Fi 2,4 GHz |
 | Pas de météo, de DX ou d'indices | il faut le Wi-Fi sur l'écran, ou Internet sur l'ordinateur et le téléphone. Un serveur qui ne répond pas est redemandé tout seul |
+| « Position inconnue » dans la page Marées | l'appareil n'a pas encore donné sa position : choisissez un port avec la touche « Lieu » |
+| « Position du téléphone inconnue » | activez la localisation du téléphone et autorisez-la pour MeshLink dans les réglages d'Android. Une position approchée suffit |
+| « dernière position connue » dans la page Marées | la position n'est plus permise, ou la localisation est coupée. Touchez le lieu, puis « Position du téléphone ». Répondez « Lorsque vous utilisez l'appli » pour ne plus avoir à le refaire |
 | Un tiret à la place du SFI | hamqsl.com ne donne pas cette valeur pour l'instant ; elle reviendra seule |
 | L'écran reste noir | un appui bref sur le bouton du dessus |
 | Aucun son | « Essayer le buzzer », dans la page Appareils. Les messages ne sonnent pas la nuit |
 | Google Play Protect propose d'analyser l'application du téléphone | c'est normal : elle n'est pas sur le Play Store, Google ne la connaît donc pas toujours. Touchez « Analyser l'appli », puis « Installer ». Son [code est public](https://github.com/F5pbgLudovic/MeshLink) ; prenez-la seulement sur cette page GitHub |
-| Google Play Protect signale l'application comme « dangereuse » | c'est le cas de la 1.03 et de la 1.04, parce qu'elles installaient elles-mêmes leurs mises à jour. La 1.05 ne le fait plus : installez-la par-dessus. Gardez Play Protect activé |
+| Google Play Protect signale l'application comme « dangereuse » | c'est le cas de la 1.03 et de la 1.04, parce qu'elles installaient elles-mêmes leurs mises à jour. Depuis la 1.05, l'application ne le fait plus : installez la dernière version par-dessus. Gardez Play Protect activé |
 | Le réveil du téléphone ne sonne pas | autorisez les notifications de MeshLink et retirez-le des économies de batterie d'Android |
 | Mise à jour : « ce dossier est protégé » | déplacez MeshLink.exe dans un dossier à vous, par exemple Documents |
 
@@ -338,6 +353,7 @@ Pour chercher tout de suite : Réglages > Appli > Mises à jour > « Chercher »
 
 - **Position** : elle est diffusée sur le réseau et peut paraître sur des cartes publiques. Indiquez un locator ou le centre de votre ville. L'écran transmet toujours le centre d'un carré. Une passerelle qui prend sa position d'un GPS ou de l'application transmet le point exact ou approché, selon la précision réglée pour chaque canal (13 bits, environ 3 km, avec les réglages de MeshLink).
 - **Météo** : la position, arrondie à 1 km environ, est envoyée au serveur choisi et à Open-Meteo pour les prévisions. Pour ne rien envoyer : coupez la météo dans Réglages > Radio, masquez la page Météo dans Réglages > Horloge et mettez les deux alertes sur Non.
+- **Marées** : elles sont calculées dans l'appareil. Si vous cherchez une ville, seul le nom écrit est envoyé, à Open-Meteo. Le téléphone ne demande sa position que si vous choisissez « Position du téléphone » : elle est approchée, reste dans le téléphone et n'est jamais transmise.
 - **ISS** : les passages sont calculés dans l'appareil. L'orbite vient de CelesTrak ou de l'AMSAT, qui ne reçoivent pas votre position.
 - **Mots de passe** : ils vont directement dans l'appareil. MeshLink ne les affiche pas et ne les écrit ni sur le disque ni dans son journal.
 - **Mises à jour** : les programmes interrogent GitHub, sauf si elles sont manuelles, sans rien envoyer sur vous ou votre station. Sur l'ordinateur, pilote, outils et mises à jour ne sont installés qu'après contrôle de leur empreinte. Sur le téléphone, MeshLink n'installe rien lui-même.

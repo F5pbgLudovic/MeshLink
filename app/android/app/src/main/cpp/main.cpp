@@ -15,7 +15,7 @@
 #include <unistd.h>
 static JavaVM *vm;
 static jclass core;
-static jmethodID mGet, mNotify, mSound, mChanged, mSend, mOpen, mSearch, mCopy, mPaste;
+static jmethodID mGet, mNotify, mSound, mChanged, mSend, mOpen, mSearch, mCopy, mPaste, mLocate;
 static std::mutex gate; // le coeur et la surface : une tache a la fois
 static std::condition_variable wake;
 static ANativeWindow *window;
@@ -101,6 +101,14 @@ struct Android : Platform {
         e->CallStaticVoidMethod(core, mPaste);
         clear(e);
     }
+    bool locate(int k) override // la position arrive ensuite par here
+    {
+        if (!k) return true;
+        JNIEnv *e = env();
+        e->CallStaticVoidMethod(core, mLocate, (jboolean)(k == 2));
+        clear(e);
+        return true;
+    }
     bool option(int i, RadioFace::Host::Option &o) override
     {
         switch (i) {
@@ -179,6 +187,7 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *v, void *)
     mSearch = e->GetStaticMethodID(core, "searchUpdate", "()V");
     mCopy = e->GetStaticMethodID(core, "copy", "(Ljava/lang/String;Z)V");
     mPaste = e->GetStaticMethodID(core, "askPaste", "()V");
+    mLocate = e->GetStaticMethodID(core, "locate", "(Z)V");
     return JNI_VERSION_1_6;
 }
 JAVA(void, init)(JNIEnv *e, jclass, jstring d)
@@ -295,6 +304,12 @@ JAVA(void, pasted)(JNIEnv *e, jclass, jstring s)
     for (auto &c : t) if ((uint8_t)c < 32) c = ' ';
     std::lock_guard<std::mutex> l(gate);
     if (face && (!t.empty() || face->current() == RadioFace::Device)) face->typed(t.c_str());
+}
+JAVA(void, here)(JNIEnv *e, jclass, jdouble la, jdouble lo, jstring why)
+{
+    const std::string s = why ? utf8(e, why) : "";
+    std::lock_guard<std::mutex> l(gate);
+    if (face) face->here(la, lo, why ? s.c_str() : nullptr);
 }
 // Reglages du boitier : bloquants, appeles hors de la tache principale. Ordre : nom, nom court, reseau, identifiant, mot de passe, source, position
 static std::string item(JNIEnv *e, jobjectArray a, int i)

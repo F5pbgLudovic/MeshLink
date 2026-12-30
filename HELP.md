@@ -1,4 +1,4 @@
-# MeshLink 1.05: help
+# MeshLink 1.06: help
 
 *[Français](AIDE.md) · [Overview](README.md#english) · [Versions](CHANGELOG.md) · [Download](https://github.com/F5pbgLudovic/MeshLink/releases/latest)*
 
@@ -126,7 +126,7 @@ It stays complete: « Réglages » > « Meshtastic ». A tab on the right return
 
 Swipe **right** for the next page, **left** to go back:
 
-**Clock › Timer › Weather › Map › ISS › Contests**
+**Clock › Timer › Weather › Tides › Map › ISS › Contests**
 
 From the clock, swiping left goes straight to the contests. The arrow at the top left returns to the clock, and so do three minutes without touching the screen. Each page can be hidden in « Réglages » > « Horloge ».
 
@@ -146,6 +146,18 @@ From the clock, swiping left goes straight to the contests. The arrow at the top
 
 - **Weather for your antennas**: four days of forecasts. Touch a day to see it hour by hour, touch again to go back. The bell opens the settings of the [alert](#9-wind-and-thunderstorm-alert).
 - **Map**: day, night and grey line, your square and the latest DX spots. Touch a spot, on the map or in the list, to see its path, distance and bearing. This page uses UTC.
+
+### Tides
+
+![Tides, place and search for another place](docs/ecran-marees.png)
+
+- Time and height of **high and low water** (« pleines mers », « basses mers ») for fifteen days, with the French tide coefficient for ports on the French Atlantic and Channel coasts. Touch a day to see its curve, touch it again to return to today. Far from home, times are those of the port.
+- **The place** starts as the port nearest to the screen or, on the PC and the phone, to the connected device. The button at the top right lets you choose another one: « Autre lieu » (another place), then the first letters of a port. There are 2,200 of them worldwide.
+- **A town that is not in the list**: type its name and touch « chercher » (search). It is found over the Internet, then MeshLink takes the nearest port. The last eight places stay in the list; the cross removes one.
+- **On the phone**, « Position du téléphone » (phone position) follows you around, if you allow it.
+- **Accuracy**: everything is worked out in the device, without the Internet. Compared with the times published for January 2027, the difference at spring tides is 3 minutes and 8 cm in Brest, and stays below 10 minutes and 30 cm in Cherbourg, La Rochelle and Saint-Malo. At neap tides, or in Le Havre where high water lasts a long time, the time of high water can differ by half an hour, sometimes more. Wind and air pressure also change times and heights.
+- In a gulf, a river or an estuary, high water comes later than at the nearest port.
+- **Do not use it for navigation, nor for walking on the foreshore**: use official tide tables, in France those of [SHOM](https://maree.shom.fr).
 
 ### ISS and contests
 
@@ -169,7 +181,7 @@ Five menus at the bottom of the « Réglages » page. The starting value is in b
 | « Heure principale » (main time) | **Local**, UTC |
 | « Chiffres » (digits) | **Modern**, 7 segments |
 | « Sous l'heure » (below the time) | **Date**, Sun, Last message |
-| « Pages, en glissant le doigt » (sliding pages) | Timer, Weather, Map, ISS, Contests: **all** |
+| « Pages, en glissant le doigt » (sliding pages) | Timer, Weather, Map, ISS, Contests, Tides: **all** |
 | « Retour à l'horloge » (back to the clock) | **After 3 min**, Never |
 
 **« Style »**
@@ -327,11 +339,14 @@ To look right away: « Réglages » > « Appli » > « Mises à jour » > « Che
 | « Heure en attente du réseau » (waiting for the time) | the screen waits for two stations to give the same time. With Wi-Fi it gets the time from the Internet |
 | Wi-Fi symbol crossed out | check the name and password; the screen only knows 2.4 GHz Wi-Fi |
 | No weather, DX or indices | the screen needs Wi-Fi, the PC and the phone need the Internet. A server that does not answer is asked again by itself |
+| « Position inconnue » on the Tides page (position unknown) | the device has not given its position yet: choose a port with the « Lieu » (place) button |
+| « Position du téléphone inconnue » (phone position unknown) | turn on the phone's location and allow it for MeshLink in the Android settings. An approximate position is enough |
+| « dernière position connue » on the Tides page (last known position) | the position is no longer allowed, or location is turned off. Touch the place, then « Position du téléphone ». Answer « While using the app » so that you do not have to do it again |
 | A dash instead of the SFI | hamqsl.com is not giving this value for now; it will come back by itself |
 | The screen stays black | a short press on the top button |
 | No sound | « Essayer le buzzer », in the « Appareils » page. Messages make no sound at night |
 | Google Play Protect offers to scan the phone app | this is normal: the app is not on the Play Store, so Google does not always know it. Accept the scan, then install it. Its [source code is public](https://github.com/F5pbgLudovic/MeshLink); take it only from this GitHub page |
-| Google Play Protect flags the app as harmful | this happens with 1.03 and 1.04, because they installed their own updates. Version 1.05 no longer does: install it over the old one. Keep Play Protect turned on |
+| Google Play Protect flags the app as harmful | this happens with 1.03 and 1.04, because they installed their own updates. Since 1.05 the app no longer does: install the latest version over the old one. Keep Play Protect turned on |
 | The phone alarm does not ring | allow MeshLink notifications and exclude it from Android battery saving |
 | Update: « ce dossier est protégé » (protected folder) | move MeshLink.exe to a folder of yours, such as Documents |
 
@@ -341,6 +356,7 @@ To look right away: « Réglages » > « Appli » > « Mises à jour » > « Che
 
 - **Position**: it is broadcast on the network and may appear on public maps. Enter a locator or your town centre. The screen always transmits the centre of a square. A gateway that takes its position from a GPS or from the app transmits the exact or approximate point, depending on the precision set for each channel (13 bits, about 3 km, with MeshLink's settings).
 - **Weather**: the position, rounded to about 1 km, is sent to the chosen server and to Open-Meteo for the forecasts. To send nothing: turn the weather off in « Réglages » > « Radio », hide the weather page in « Réglages » > « Horloge » and set both alerts to « Non ».
+- **Tides**: they are worked out in the device. If you search for a town, only the name you typed is sent, to Open-Meteo. The phone only asks for its position if you choose « Position du téléphone »: it is approximate, stays in the phone and is never transmitted.
 - **ISS**: passes are worked out in the device. The orbit comes from CelesTrak or AMSAT, which do not receive your position.
 - **Passwords**: they go straight to the device. MeshLink does not display them, nor write them to the disk or to its log.
 - **Updates**: the programs ask GitHub, unless set to manual, and send nothing about you or your station. On the PC, driver, tools and updates are only installed after their digest has been checked. On the phone, MeshLink installs nothing by itself.

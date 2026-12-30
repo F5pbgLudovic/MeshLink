@@ -147,7 +147,7 @@ void RadioFace::issSecond(uint32_t ms, uint32_t n) // chaque seconde
         issAuto = 0;
         if (view == Iss && rest != Iss && lv_display_get_inactive_time(nullptr) > 60000) { show(isNight() ? Night : rest); return; }
     }
-    if (!ex.warn || off || alerting || view == Ring || view == Warn || view == Write || view == Device || view == Read || view == Classic || (isNight() && !ex.night) || (!sheet(view) && view != Night && lv_display_get_inactive_time(nullptr) < 15000)) return; // attendre que la main soit libre, ou le matin
+    if (!ex.warn || off || alerting || view == Ring || view == Warn || typing() || view == Read || view == Classic || (isNight() && !ex.night) || (!sheet(view) && view != Night && lv_display_get_inactive_time(nullptr) < 15000)) return; // attendre que la main soit libre, ou le matin
     for (int i = 0; i < passes; i++) {
         const Pass &p = pass[i];
         if (p.rise <= n || !passFits(p) || (ex.eye && !p.from)) continue;
@@ -610,6 +610,7 @@ void RadioFace::bContestSet(void)
 }
 void RadioFace::moreAct(int c)
 {
+    if (c >= A_TIDE) { tideAct(c); return; }
     const uint32_t n = host->now();
     if (c >= A_CTSET) {
         const int l = (c - A_CTSET) / 10, i = (c - A_CTSET) % 10;

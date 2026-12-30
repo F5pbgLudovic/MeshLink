@@ -23,6 +23,24 @@ Données affichées par l'écran quand le Wi-Fi est actif : indices solaires de 
 - [MET Norway](https://api.met.no) (CC BY 4.0) ;
 - METAR de l'[Aviation Weather Center](https://aviationweather.gov) de la NOAA (domaine public).
 
+Les villes cherchées dans la page Marées viennent de l'API de géocodage d'[Open-Meteo](https://open-meteo.com/en/docs/geocoding-api), d'après [GeoNames](https://www.geonames.org) (CC BY 4.0).
+
 Les passages de l'ISS sont calculés avec le modèle public SGP4 (Spacetrack Report n° 3, révisé par Vallado, Crawford, Hujsak et Kelso en 2006). Les dates des concours sont calculées d'après les règlements publiés par leurs organisateurs.
 
 Meshtastic® est une marque de Meshtastic LLC. MeshLink n'est ni affilié à ce projet ni approuvé par lui.
+
+## Données de marées
+
+Les ports et leurs constantes harmoniques (`firmware/radioface/rf_tides.c`) viennent de la [Slackwater Tide Database](https://github.com/openwatersio/slackwater-database) d'Open Waters. MeshLink les a modifiés avec `firmware/marees.py` : ports choisis, ondes les plus faibles retirées, valeurs arrondies, noms corrigés ou traduits. Les définitions des ondes viennent de [slackwater](https://github.com/openwatersio/slackwater) (MIT).
+
+| Source | Ports | Licence et mention |
+|---|---|---|
+| TICON-4 | 1070 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Hart-Davis, Michael ; Dettmering, Denise ; Seitz, Florian (2025). *TICON-4: TIdal CONstants based on GESLA-4 sea-level records*. SEANOE. https://doi.org/10.17882/109129 |
+| NOAA CO-OPS, États-Unis | 836 | domaine public |
+| Danish Meteorological Institute (DMI), https://www.dmi.dk | 163 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) ; constantes calculées par Slackwater d'après les prédictions du DMI |
+| Japan Meteorological Agency | 70 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), d'après la [PDL 1.0](https://www.digital.go.jp/resources/open_data/public_data_license_v1.0). Source : [site de la JMA](https://www.data.jma.go.jp/gmd/kaiyou/db/tide/suisan/station2026.php). Modifié par Open Waters : noms des ondes, unités et phases convertis, niveaux calculés |
+| Toitū Te Whenua Land Information New Zealand | 54 | This work is based on Toitū Te Whenua Land Information New Zealand data which are licensed by Toitū Te Whenua Land Information New Zealand for re-use under the [Creative Commons Attribution 4.0 International licence](https://creativecommons.org/licenses/by/4.0/). |
+| © Kartverket / Norwegian Mapping Authority, Hydrographic Service, https://www.kartverket.no | 33 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Japan Coast Guard, Hydrographic and Oceanographic Department | 20 | [Government Standard Terms of Use 2.0](https://www1.kaiho.mlit.go.jp/copyright.html). Source : [JHOD](https://www1.kaiho.mlit.go.jp/TIDE/gauge/index_eng.php). Modifié par Open Waters : noms des ondes, unités et phases convertis, niveaux calculés |
+
+Ces calculs ne sont ni faits ni approuvés par ces organismes, ni par le SHOM. Ils ne remplacent pas un annuaire officiel des marées et ne doivent pas servir à la navigation.

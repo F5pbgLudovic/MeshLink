@@ -4,7 +4,7 @@
 #include "Mesh.h"
 #include "RadioFace.h"
 #include <string>
-#define VERSION "1.05"
+#define VERSION "1.06"
 
 // Ce que chaque systeme fournit
 struct Platform {
@@ -17,6 +17,7 @@ struct Platform {
     virtual bool foreground(void) = 0;                                       // fenetre visible et active
     virtual void copy(const std::string &s, bool secret) = 0;                // presse-papiers ; secret : hors de l'historique et des autres appareils
     virtual void paste(void) = 0;                                            // son texte revient par face->typed
+    virtual bool locate(int) { return false; }                               // position du telephone, voir RadioFace::Host ; elle revient par face->here
     virtual const char *icon(void) = 0;                                      // dessin de la touche Appli, police ml_icons_28
     virtual ~Platform() {}
 };

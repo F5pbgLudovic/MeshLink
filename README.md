@@ -1,4 +1,4 @@
-# MeshLink V1.05
+# MeshLink V1.06
 
 **Français** · [English](#english) · Aide : [français](AIDE.md), [English](HELP.md) · [Versions](CHANGELOG.md) · [Télécharger](https://github.com/F5pbgLudovic/MeshLink/releases/latest)
 
@@ -34,10 +34,11 @@ La suite, pas à pas, est dans **[l'aide](AIDE.md#2-première-installation)**, a
 
 ![Réveil et météo](docs/ecran-reveil.png)
 
-### Cinq pages à glisser après l'horloge
+### Six pages à glisser après l'horloge
 
 - **Minuteur**, jusqu'à 24 heures.
 - **Météo des antennes** : vent, rafales, pluie et orage, heure par heure pendant quatre jours.
+- **Marées** de 2 200 ports : pleines et basses mers de quinze jours, hauteurs et coefficients, calculées sans Internet.
 - **Carte du jour et de la nuit**, avec la ligne grise et les derniers DX.
 - **Passages de l'ISS** : trajet dans le ciel, et fréquences corrigées de l'effet Doppler.
 - **Concours** en cours et à venir : bandes, modes et ce qu'il faut envoyer.
@@ -46,9 +47,11 @@ La suite, pas à pas, est dans **[l'aide](AIDE.md#2-première-installation)**, a
 
 ![Météo des antennes, alerte et carte](docs/ecran-pages.png)
 
+![Marées, lieu et recherche d'un autre lieu](docs/ecran-marees.png)
+
 ![ISS sur la carte, ISS dans le ciel et concours](docs/ecran-iss-concours.png)
 
-La météo, les indices, les DX et l'ISS demandent le Wi-Fi sur l'écran, ou Internet sur l'ordinateur et le téléphone.
+La météo, les indices, les DX et l'ISS demandent le Wi-Fi sur l'écran, ou Internet sur l'ordinateur et le téléphone. Les marées ne servent ni à naviguer, ni à préparer une sortie à pied : [leur précision](AIDE.md#marées).
 
 ### Alerte de vent et d'orage
 
@@ -106,7 +109,7 @@ The programs are not signed by a paid authority: Windows may say it protected yo
 ### Features
 
 - **Screen**: clock when idle, incoming messages in full screen with distance and bearing, French keyboard and ready-made phrases, S-meter, locator, NCDXF beacons, propagation indices with explanations, HF band conditions, solar storms, DX spots, two alarms, night mode. The complete original Meshtastic interface stays available.
-- **Five pages to swipe after the clock**: countdown timer, four days of weather for your antennas, day and night map with the grey line and DX spots, ISS passes with Doppler-corrected frequencies, amateur radio contests running and coming up.
+- **Six pages to swipe after the clock**: countdown timer, four days of weather for your antennas, fifteen days of tides for 2,200 ports (not for navigation), day and night map with the grey line and DX spots, ISS passes with Doppler-corrected frequencies, amateur radio contests running and coming up.
 - **Wind and thunderstorm alert**, 3 to 24 hours ahead. These are forecasts, not lightning detection: do not rely on them alone. [Settings and measured results](HELP.md#9-wind-and-thunderstorm-alert).
 - **MeshLink PC** (Windows) and **PhoneMeshLink** (Android) show the same interface. The phone connects straight to the gateway and never needs the PC.
 - **All Meshtastic settings** of the gateway, from the PC or the phone, read back and checked.

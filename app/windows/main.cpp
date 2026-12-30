@@ -476,7 +476,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int)
     if (!photo.empty()) { // sans fenetre visible
         drawResize(prefs.step, tall);
         const struct { RadioFace::View v; const wchar_t *n; } P[] = {{RadioFace::Home, L"accueil"}, {RadioFace::Messages, L"messages"}, {RadioFace::Write, L"ecrire"}, {RadioFace::Stations, L"stations"}, {RadioFace::Radio, L"radio"}, {RadioFace::App, L"application"},
-            {RadioFace::Set1, L"reglages1"}, {RadioFace::Set2, L"reglages2"}, {RadioFace::Set3, L"reglages3"}, {RadioFace::Set4, L"reglages4"}, {RadioFace::Set5, L"reglages5"}, {RadioFace::Alarm, L"reveil"}, {RadioFace::Timer, L"minuteur"}, {RadioFace::Forecasts, L"previsions"}, {RadioFace::World, L"carte"}, {RadioFace::Guards, L"alerte"}, {RadioFace::Iss, L"iss"}, {RadioFace::IssSet, L"iss-alerte"}, {RadioFace::Contests, L"concours"}, {RadioFace::ContestSet, L"concours-choix"}, {RadioFace::Help, L"comprendre"}, {RadioFace::Place, L"position"}, {RadioFace::Weather, L"meteo"}, {RadioFace::Night, L"nuit"}};
+            {RadioFace::Set1, L"reglages1"}, {RadioFace::Set2, L"reglages2"}, {RadioFace::Set3, L"reglages3"}, {RadioFace::Set4, L"reglages4"}, {RadioFace::Set5, L"reglages5"}, {RadioFace::Alarm, L"reveil"}, {RadioFace::Timer, L"minuteur"}, {RadioFace::Forecasts, L"previsions"}, {RadioFace::World, L"carte"}, {RadioFace::Guards, L"alerte"}, {RadioFace::Iss, L"iss"}, {RadioFace::IssSet, L"iss-alerte"}, {RadioFace::Contests, L"concours"}, {RadioFace::ContestSet, L"concours-choix"}, {RadioFace::Tides, L"marees"}, {RadioFace::Shores, L"marees-lieu"}, {RadioFace::Search, L"marees-recherche"}, {RadioFace::Help, L"comprendre"}, {RadioFace::Place, L"position"}, {RadioFace::Weather, L"meteo"}, {RadioFace::Night, L"nuit"}};
         for (auto &q : P) {
             face->show(q.v);
             for (int i = 0; i < 30; i++) { appLoop(); if (q.v == RadioFace::Home || q.v == RadioFace::Iss) Sleep(50); }
@@ -524,7 +524,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int)
             if (t != shown) { shown = t; if (face->current() == RadioFace::App) face->show(RadioFace::App); }
             const int v = face->current(), ready = updateReady(); // 1 : au bon moment, 2 : demandee
             const int64_t next = face->nextRing();
-            if (!anew && (ready == 2 || (ready == 1 && !os.foreground())) && !paramsState() && v != RadioFace::Ring && v != RadioFace::Warn && v != RadioFace::Write && !face->snoozed() && (!next || next - time(nullptr) > 120)) { anew = true; DestroyWindow(win); continue; }
+            if (!anew && (ready == 2 || (ready == 1 && !os.foreground())) && !paramsState() && v != RadioFace::Ring && v != RadioFace::Warn && v != RadioFace::Write && v != RadioFace::Search && !face->snoozed() && (!next || next - time(nullptr) > 120)) { anew = true; DestroyWindow(win); continue; }
         }
         appLoop();
         static bool rang = false; // la sonnerie s'entend, mais la fenetre est cachee ou derriere une autre

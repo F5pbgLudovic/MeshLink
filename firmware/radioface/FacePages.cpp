@@ -67,9 +67,9 @@ void RadioFace::drawWeather(lv_event_t *e)
 // ---------------------------------------------------------------- pages a glisser
 int RadioFace::tour(View *v) const // dans l'ordre ou le doigt les fait defiler
 {
-    static const View T[SHEETS] = {Home, Timer, Forecasts, World, Iss, Contests};
+    static const struct { View v; uint8_t bit; } T[SHEETS] = {{Home, 0}, {Timer, 1}, {Forecasts, 2}, {Tides, 32}, {World, 4}, {Iss, 8}, {Contests, 16}}; // bit : place dans gd.pages
     int n = 0;
-    for (int i = 0; i < SHEETS; i++) if (!i || gd.pages >> (i - 1) & 1) v[n++] = T[i];
+    for (auto &t : T) if (!t.bit || gd.pages & t.bit) v[n++] = t.v;
     return n;
 }
 void RadioFace::dots(lv_obj_t *p, int y) // un point par page, celui de la page affichee allume
@@ -430,9 +430,9 @@ static struct { uint8_t *land, *pix; int w, h; bool deep; lv_image_dsc_t img; } 
 void RadioFace::guardLoad(void)
 {
     if (!host->load("guard", &gd, sizeof(gd)) || gd.magic != MAGIC) // par defaut, seul l'ecran previent : inutile que le telephone et le PC sonnent avec lui
-        gd = {MAGIC, 95, 0, (uint8_t)(host->app() ? 0 : 80), !host->app(), 1, 0, 0, 0, 0, 0};
+        gd = {MAGIC, 255, 0, (uint8_t)(host->app() ? 0 : 80), !host->app(), 1, 0, 0, 0, 0, 0};
     if (!(gd.pages & 64)) gd.pages |= 88; // reglages d'avant l'ISS et les concours : montrer ces deux pages
-    gd.pages &= 95;
+    if (!(gd.pages & 128)) gd.pages |= 160; // et ceux d'avant les marees
     gd.lead &= 3;
     fcDay = -1;
     ahead = {-1, -1, -1, -1, -1, -1};
@@ -533,7 +533,7 @@ void RadioFace::guardLoop(uint32_t ms) // chaque seconde
         if (calls < 3 && ms - warnAt > 600000) { warnAt = ms; calls++; if (gd.how == 0 || gd.how == 2) { sirens = 8; sirenAt = ms; } }
         return;
     }
-    if (night || view == Write || view == Device || view == Read) return; // attendre que la main soit libre, ou le matin
+    if (night || typing() || view == Read) return; // attendre que la main soit libre, ou le matin
     // Le meme episode, meme deplace de quelques heures par une nouvelle prevision, ne sonne pas deux fois ; sauf s'il devient nettement plus fort
     const uint32_t ge = g ? fcTime(ahead.to + 1) : 0, se = s ? fcTime(ahead.stormTo + 1) : 0;
     const int top = g ? fc.h[ahead.top].gust : 0;

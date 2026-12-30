@@ -37,6 +37,7 @@ final class Core {
     static native void log(String s);
     static native void note(String s);               // etat des mises a jour
     static native void pasted(String s);             // texte demande par askPaste
+    static native void here(double la, double lo, String why); // position du telephone ; why : pourquoi elle manque, sinon null
     static native String[] readGateway();            // bloquant : erreur, nom, nom court, Gaulix, compte present, source, position, version
     static native String writeGateway(String[] v);   // bloquant : nom, nom court, Gaulix, identifiant, mot de passe, source, position
     static native String gatewayStep();
@@ -139,6 +140,7 @@ final class Core {
             pasted(s.length() > 250 ? s.substring(0, 250) : s); // plus long qu'aucun reglage : la saisie le dira
         });
     }
+    static void locate(boolean ask) { main.post(() -> Where.find(ask)); }
     static void searchUpdate() { main.post(() -> Update.search(true)); }
     static void send() { main.post(() -> { if (screen != null) screen.sendJournal(); }); }
 }

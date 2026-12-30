@@ -1,6 +1,6 @@
 // MeshLink - (c) 2026 F5PBG - GPL v3
-// Donnees publiques : hamqsl.com (N0NBH), swpc.noaa.gov (tempetes), dxsummit.fi, orbite de l'ISS (celestrak.org, sinon amsat.org) et serveurs meteo (Weather.h).
-// Seule la position arrondie a 1 km environ part vers le serveur meteo choisi.
+// Donnees publiques : hamqsl.com (N0NBH), swpc.noaa.gov (tempetes), dxsummit.fi, orbite de l'ISS (celestrak.org, sinon amsat.org), villes (open-meteo.com) et serveurs meteo (Weather.h).
+// Seuls partent la position arrondie a 1 km environ, vers le serveur meteo choisi, et le nom de ville tape dans la page Autre lieu.
 #if defined(ARDUINO_ARCH_ESP32)
 #include "FaceNet.h"
 #include "Spots.h"
@@ -29,6 +29,10 @@ static RadioFace::Wx sWx;
 static volatile int sServer;
 static double sLat, sLon;
 static uint32_t sNow;
+static char sAsk[31], sTold[31]; // ville demandee, ville de la reponse
+static Town sTown[6];
+static volatile int sTowns;
+static volatile bool sGotTown;
 
 // Les gros tampons du chiffrement vont dans la grande memoire : l'interne, comptee, sert a tout l'appareil. Les petits, tres sollicites par les calculs, y restent
 static void *roomy(size_t n, size_t size)
@@ -79,10 +83,19 @@ static void job(void *)
 {
     mbedtls_platform_set_calloc_free(roomy, heap_caps_free);
     while (sWant) {
-        uint8_t w = sWant;
-        sRun = w;
-        sWant = 0;
+        sRun = sWant; // avant de vider sWant : faceNetIss regarde les deux
+        const uint8_t w = sRun = __atomic_exchange_n(&sWant, (uint8_t)0, __ATOMIC_SEQ_CST); // d'un seul geste : une demande faite a cet instant n'est pas perdue
         String s;
+        char u[340];
+        if (w & 64) { // quelqu'un attend la reponse : d'abord
+            while (sGotTown) vTaskDelay(50); // la precedente n'est pas encore lue
+            memcpy(sTold, sAsk, sizeof(sTold));
+            tdTownUrl(sTold, u, sizeof(u));
+            sTowns = get(u, s) ? tdTowns(s.c_str(), sTown, 6) : -1;
+            sGotTown = true;
+            ILOG_INFO("MeshLink: ville : %d octets, %d reponses", (int)s.length(), sTowns);
+        }
+        s = "";
         if ((w & 1) && !sGotSolar && get("https://www.hamqsl.com/solarxml.php", s)) {
             sSolar = {tag(s, "solarflux"), tag(s, "sunspots"), tag(s, "aindex"), tag(s, "kindex"), true};
             for (int i = 0; i < 8; i++) sSolar.cond[i / 4][i % 4] = hamCond(s.c_str(), i % 4, i > 3);
@@ -103,7 +116,6 @@ static void job(void *)
         }
         s = "";
         uint8_t want = sBands;
-        char u[340];
         dxUrl(want, u, sizeof(u));
         if ((w & 2) && !sGotDx && get(u, s)) {
             const int n = dxParse(s.c_str(), want, sDx);
@@ -146,7 +158,7 @@ static void job(void *)
 static volatile bool sReady;
 static void start(uint8_t w)
 {
-    sWant = sWant | w;
+    __atomic_fetch_or(&sWant, w, __ATOMIC_SEQ_CST);
     if (sBusy || !sWant || !sReady || WiFi.status() != WL_CONNECTED) return; // demande gardee : faceNetPoll la reprend. Au demarrage, le chargement des stations prend lui aussi de la memoire interne
     sBusy = true;
     if (xTaskCreate(job, "meshlink", 12288, nullptr, 1, nullptr) != pdPASS) sBusy = false;
@@ -172,6 +184,11 @@ void faceNetForecast(int server, double lat, double lon)
     sLon = lon;
     start(16);
 }
+void faceNetTown(const char *name)
+{
+    snprintf(sAsk, sizeof(sAsk), "%s", name);
+    start(64);
+}
 bool faceNetIss(void) // jamais deux fois : CelesTrak demande de telecharger le moins possible
 {
     if ((sRun | sWant) & 32) return false;
@@ -182,6 +199,10 @@ void faceNetPoll(RadioFace *f, bool ready)
 {
     sReady = ready;
     if (sWant && !sBusy) start(0);
+    if (sGotTown) {
+        f->towns(sTold, sTown, sTowns);
+        sGotTown = false;
+    }
     if (sGotFc) {
         f->forecast(sFc);
         sGotFc = false;

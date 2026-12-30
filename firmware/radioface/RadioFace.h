@@ -3,11 +3,12 @@
 #pragma once
 #include "Orbit.h"
 #include "RadioData.h"
+#include "Tides.h"
 #include "Weather.h"
 #include "lvgl.h"
 #include <stdint.h>
 
-#define FACE_VERSION "1.03" // interface de l'ecran ; aussi dans le nom des fichiers publies (src/Installer.cs)
+#define FACE_VERSION "1.06" // interface de l'ecran ; aussi dans le nom des fichiers publies (src/Installer.cs)
 
 class RadioFace
 {
@@ -30,6 +31,8 @@ class RadioFace
         virtual void fetchWeather(int server, double lat, double lon, uint32_t now) = 0;
         virtual void fetchForecast(int, double, double) {} // serveur, latitude, longitude : quatre jours, heure par heure
         virtual bool fetchIss(void) { return false; } // elements d'orbite de la station spatiale ; faux : la demande precedente est encore en route
+        virtual bool fetchTown(const char *) { return false; } // cherche une ville par Internet ; la reponse arrive par towns()
+        virtual bool locate(int) { return false; } // telephone seulement. 0 : sait-il donner sa position ? 1 : la redonner si c'est deja permis ; 2 : la demander. Elle arrive par here()
         virtual bool load(const char *name, void *p, size_t n) = 0;
         virtual void save(const char *name, const void *p, size_t n) = 0;
         virtual void beep(uint32_t ms, uint16_t hz, uint8_t duty) = 0; // buzzer, ms = 0 : silence
@@ -52,8 +55,8 @@ class RadioFace
         virtual bool keep(void) { return false; } // reglage en cours : ne pas revenir a l'horloge
         virtual const lv_font_t *icon(const char **s) { *s = ""; return LV_FONT_DEFAULT; } // dessin de la touche Appli
     };
-    enum View { Home, Night, Read, Messages, Write, Stations, Radio, Set1, Set2, Set3, Set4, Set5, Weather, Alarm, Ring, Help, Place, App, Device, Timer, Forecasts, World, Guards, Warn, Iss, Contests, IssSet, ContestSet, Classic };
-    enum { SHEETS = 6 }; // pages a glisser, l'horloge comprise
+    enum View { Home, Night, Read, Messages, Write, Stations, Radio, Set1, Set2, Set3, Set4, Set5, Weather, Alarm, Ring, Help, Place, App, Device, Timer, Forecasts, World, Guards, Warn, Iss, Contests, IssSet, ContestSet, Tides, Shores, Search, Classic };
+    enum { SHEETS = 7 }; // pages a glisser, l'horloge comprise
     enum { DEVICE = 3000 }; // codes d'action de la page Device : 1 revient en arriere
 
     static RadioFace *create(Host *h);
@@ -89,6 +92,8 @@ class RadioFace
     void weather(const Wx &w);
     void forecast(const Forecast &f);
     void orbit(const Orbit &o);
+    void towns(const char *asked, const Town *t, int n); // reponse a fetchTown pour ce nom ; n < 0 : echec
+    void here(double la, double lo, const char *why = nullptr); // position du telephone ; why : pourquoi elle manque
     void gpsData(const Gps &g) { gps = g; gpsTick = lv_tick_get() | 1; }
     volatile bool fresh; // vrai quand solar ou dx vient de changer
 
@@ -110,7 +115,7 @@ class RadioFace
     uint32_t timerLeft(void) const { return (tmLeft + 999) / 1000; } // secondes affichees
     uint32_t nextRing(void);      // reveil ou fin du minuteur, le premier des deux ; 0 si rien
     bool timerRings(void) const { return ringTm; } // la sonnerie en cours est celle du minuteur
-    // Pages a glisser et alerte de vent ou d'orage. pages : bits minuteur, meteo, carte, ISS, concours, puis 64 : ces deux-la sont connues ; stay : les pages, sauf le minuteur, restent affichees
+    // Pages a glisser et alerte de vent ou d'orage. pages : bits minuteur, meteo, carte, ISS, concours, marees, puis 64 et 128 : ISS et concours, puis marees, sont connus ; stay : les pages, sauf le minuteur, restent affichees
     // gust : rafales en km/h, 0 = pas d'alerte ; lead : heures avant ; how : comme pour les messages ; night : sonner aussi la nuit ; top, gustEnd, stormEnd : episodes deja signales
     struct Guard { uint32_t magic; uint8_t pages, stay, gust, storm, lead, how, night, top; uint32_t gustEnd, stormEnd; } gd;
     void guardLoad(void);
@@ -189,7 +194,8 @@ class RadioFace
     int fcSlotOf(uint32_t t) const { return fc.n && t >= fc.t0 ? (int)((t - fc.t0) / 3600) : -1; }
     uint32_t fcTime(int i) const { return fc.t0 + i * 3600; }
     static bool sheet(View v) { return v == Home || v == Timer || page(v); } // pages a glisser
-    static bool page(View v) { return v == Forecasts || v == World || v == Iss || v == Contests; }
+    bool typing(void) const { return view == Write || view == Device || view == Search; } // une saisie n'est jamais interrompue
+    static bool page(View v) { return v == Forecasts || v == World || v == Iss || v == Contests || v == Tides; }
     bool stays(void) const { return gd.stay && page(view); }
     View day(void) const { return gd.stay && page(rest) ? rest : Home; } // page a retrouver apres la nuit, un message ou une sonnerie
     const char *fcWait(void); void bForecast(void); void bWorld(void); void bGuard(void); void bWarn(void);
@@ -211,6 +217,16 @@ class RadioFace
     bool issHold(void); int passNow(uint32_t n) const; bool passFits(const Pass &p) const; const char *issWait(void);
     void issLoop(void); void issSecond(uint32_t ms, uint32_t n); void issNow(uint32_t n); void issName(char *o); void issTexts(bool all); void issArc(const Pass *p); void bIss(void); void bIssSet(void);
     void ctList(uint32_t n); void ctTexts(bool all); void ctName(char *o); void bContests(void); void bContestSet(void);
+    // FaceTide.cpp : marees
+    enum { TDAYS = 15, MAXTD = 72 };
+    struct Coast { uint32_t magic; uint8_t n, pick; int16_t la, lo, pla, plo; struct { int16_t la, lo; char name[30]; } at[8]; } co; // pick : 0 position de l'appareil, 1 a 8 un lieu garde, 9 position du telephone ; la, lo : derniere position connue de l'appareil, pla, plo : du telephone, en 180es de degre
+    TdSet tdSet, tdRef; Tide tide[MAXTD]; uint8_t tideCo[MAXTD]; int tides, tdPort, tdDay, waveOf; float tdAway, tdSmall; uint32_t tdFrom[TDAYS + 1], tdMin; int16_t tdLa, tdLo, wave[145], waveLo, waveHi; // tdSet : ondes du port, tdRef : celles de Brest pour le coefficient ; tdFrom : minuits du port ; wave : hauteurs du jour montre, en mm ; tdSmall : plus grande difference entre deux marees
+    Town town[6]; int townN; uint8_t townMode; uint32_t askAt; uint16_t found[10]; int founds; char ask[31], hereWhy[70];
+    lv_obj_t *lTd[5];
+    void coastLoad(void); void coastSave(void); void coastOwn(void); bool coastAt(int k, int16_t &la, int16_t &lo) const; void coastAdd(const char *name, int16_t la, int16_t lo); static void coastText(int port, float km, char *o, size_t n);
+    void tideFind(void); void tideTexts(bool all); void tideAct(int c); void bTides(void); void bShores(void); void bSearch(void);
+    void searchKey(const char *s); void searchGo(void); void searchPick(int i); void searchTexts(void);
+    static void drawTide(lv_event_t *e);
     void moreAct(int c); void moreSave(void); void chips(int y, const char *label, const char *const *t, int code, uint32_t on);
     static void drawIssMap(lv_event_t *e); static void drawIssSky(lv_event_t *e);
     static void drawChart(lv_event_t *e); static void drawGlobe(lv_event_t *e); static void onGlobe(lv_event_t *e); static void drawWarn(lv_event_t *e);

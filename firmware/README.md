@@ -15,12 +15,14 @@ Sous Windows, le compilateur échoue (« CreateProcess: No such file or director
 
 `carte.py` fabrique `radioface/rf_world.c`, la carte du monde (côtes, lacs et villes de Natural Earth au 1:50 000 000, simplifiés). Il ne sert qu'à la refaire.
 
+`marees.py` fabrique `radioface/rf_tides.c`, la table des ports de la page Marées, d'après une copie de la [Slackwater Tide Database](https://github.com/openwatersio/slackwater-database) ; `marees-noms.txt` corrige ou traduit les noms. Ils ne servent qu'à la refaire. Le calcul est dans `radioface/Tides.h`, sans dépendance.
+
 `simulateur.cpp` dessine toutes les vues de la façade dans des images, sur le PC et sans appareil. Il se compile avec LVGL 9.3.0 et les fichiers de `radioface/`.
 
 | Fichier publié | Adresse d'écriture |
 |---|---|
-| `MeshLink-ecran-1.03-complet.bin` | 0x0 |
-| `MeshLink-ecran-1.03-ota.bin` | 0x5D0000 |
-| `MeshLink-ecran-1.03-fichiers.bin` | 0x670000 |
-| `MeshLink-ecran-1.03-mise-a-jour.bin` (réglages conservés) | 0x10000 |
-| `MeshLink-ecran-1.03-buzzer.uf2` | second processeur, lecteur `RPI-RP2` |
+| `MeshLink-ecran-1.06-complet.bin` | 0x0 |
+| `MeshLink-ecran-1.06-ota.bin` | 0x5D0000 |
+| `MeshLink-ecran-1.06-fichiers.bin` | 0x670000 |
+| `MeshLink-ecran-1.06-mise-a-jour.bin` (réglages conservés) | 0x10000 |
+| `MeshLink-ecran-1.06-buzzer.uf2` | second processeur, lecteur `RPI-RP2` |

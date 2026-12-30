@@ -1,5 +1,5 @@
 // MeshLink - (c) 2026 F5PBG - GPL v3
-// Memes donnees publiques que l'ecran (firmware/radioface/FaceNet.cpp). Seule la position arrondie a 1 km part vers le serveur meteo.
+// Memes donnees publiques que l'ecran (firmware/radioface/FaceNet.cpp). Seuls partent la position arrondie a 1 km, vers le serveur meteo, et le nom de ville tape dans la page Autre lieu.
 #include "Web.h"
 #include "Spots.h"
 #include <condition_variable>
@@ -12,6 +12,7 @@ static std::condition_variable wake;
 static int want, run; // run : demandes en route
 static uint8_t bands;
 static int server; static double lat, lon; static uint32_t when;
+static std::string town;
 static std::vector<std::function<void(RadioFace *)>> done;
 
 static int tag(const std::string &s, const char *t)
@@ -23,15 +24,24 @@ static void post(std::function<void(RadioFace *)> f) { std::lock_guard<std::mute
 static void job(void)
 {
     for (;;) {
-        int w, sv; uint8_t b; double la, lo; uint32_t t;
+        int w, sv; uint8_t b; double la, lo; uint32_t t; std::string q;
         {
             std::unique_lock<std::mutex> l(gate);
             run = 0;
             wake.wait(l, [] { return want != 0; });
-            w = run = want; want = 0; b = bands; sv = server; la = lat; lo = lon; t = when;
+            w = run = want; want = 0; b = bands; sv = server; la = lat; lo = lon; t = when; q = town;
         }
         std::string s;
         char note[160];
+        if (w & 64) { // quelqu'un attend la reponse : d'abord
+            char u[200];
+            tdTownUrl(q.c_str(), u, sizeof(u));
+            std::vector<Town> v(6);
+            const int n = os->get(u, s) ? tdTowns(s.c_str(), v.data(), 6) : -1;
+            snprintf(note, sizeof(note), n < 0 ? "ville : pas de reponse" : "ville : %d reponses", n);
+            appLog(note);
+            post([q, v, n](RadioFace *f) { f->towns(q.c_str(), v.data(), n); });
+        }
         if ((w & 1) && os->get("https://www.hamqsl.com/solarxml.php", s)) {
             RadioFace::Solar o = {tag(s, "solarflux"), tag(s, "sunspots"), tag(s, "aindex"), tag(s, "kindex"), true, {}};
             for (int i = 0; i < 8; i++) o.cond[i / 4][i % 4] = hamCond(s.c_str(), i % 4, i > 3);
@@ -96,6 +106,7 @@ static void ask(int w) { std::lock_guard<std::mutex> l(gate); want |= w; wake.no
 void webFetch(int w, uint8_t b) { { std::lock_guard<std::mutex> l(gate); if (b) bands = b; } ask(w); }
 void webWeather(int s, double la, double lo, uint32_t now) { { std::lock_guard<std::mutex> l(gate); server = s; lat = la; lon = lo; when = now; } ask(4); }
 void webForecast(int s, double la, double lo) { { std::lock_guard<std::mutex> l(gate); server = s; lat = la; lon = lo; } ask(16); }
+void webTown(const char *s) { { std::lock_guard<std::mutex> l(gate); town = s; } ask(64); }
 bool webIss(void) // jamais deux fois : CelesTrak demande de telecharger le moins possible
 {
     { std::lock_guard<std::mutex> l(gate); if ((run | want) & 32) return false; }

@@ -78,6 +78,10 @@ public class Main extends Activity implements SurfaceHolder.Callback {
             if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 1);
         }
     }
+    @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) {
+        super.onRequestPermissionsResult(code, p, r);
+        if (code == Where.ASK) Where.answer(r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED);
+    }
     void sendJournal() {
         startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, "Journal MeshLink").putExtra(Intent.EXTRA_TEXT, Core.journal()), "Envoyer le journal"));
     }

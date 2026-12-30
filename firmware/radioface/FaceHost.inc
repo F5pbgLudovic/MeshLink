@@ -104,6 +104,7 @@ struct FaceHost : RadioFace::Host {
     void fetchWeather(int s, double la, double lo, uint32_t t) override { faceNetWeather(s, la, lo, t); }
     void fetchForecast(int s, double la, double lo) override { faceNetForecast(s, la, lo); }
     bool fetchIss(void) override { return faceNetIss(); }
+    bool fetchTown(const char *s) override { faceNetTown(s); return true; }
     // Le buzzer est commande par le second processeur (firmware/buzzer), par trames COBS sur le port serie 2
     void beep(uint32_t ms, uint16_t hz, uint8_t duty) override
     {

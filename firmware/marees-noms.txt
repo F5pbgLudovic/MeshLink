@@ -1,0 +1,369 @@
+# Noms de ports a corriger pour marees.py : pays, tabulation, nom de la base (ou identifiant), tabulation, nom affiche ; « - » : station a ecarter (doublon)
+FR	Aiguillon Sur Mer	L'Aiguillon-sur-Mer
+FR	Ajaccio Aspretto	Ajaccio
+FR	Ambes	Ambès
+FR	Arcachon Eyrac	Arcachon
+FR	Audierne Port	Audierne
+FR	Bassens	Bassens
+FR	Bayonne Boucau	Bayonne (Boucau)
+FR	Bordeaux	Bordeaux
+FR	Boulogne Sur Mer	Boulogne-sur-Mer
+FR	Bourcefranc Le Chapus	Bourcefranc-le-Chapus
+FR	Brest	Brest
+FR	Chaleix Noumea	Nouméa (Chaleix)
+FR	Noumea	Nouméa
+FR	ticon/clipperton-391c-fra-uhslc_rq	-
+FR	Crozet	Crozet
+FR	Degrad Des Cannes	Dégrad des Cannes
+FR	Dielette	Diélette
+FR	Fort de France	Fort-de-France
+FR	Fort Medoc	Fort Médoc
+FR	Fos Sur Mer	Fos-sur-Mer
+FR	Herbaudiere	Noirmoutier (L'Herbaudière)
+FR	Hienghene	Hienghène
+FR	Ile D Aix	Île-d'Aix
+FR	Ile Rousse	L'Île-Rousse
+FR	Ile Royale	Îles du Salut
+FR	Ile Saint Paul	Île Saint-Paul
+FR	Ilet La Mere	Îlet la Mère
+FR	La Cotiniere	Oléron (La Cotinière)
+FR	La Desirade	La Désirade
+FR	La Figueirette	Théoule (La Figueirette)
+FR	La Rochelle La Pallice	La Rochelle
+FR	Le Precheur	Le Prêcheur
+FR	Leava	Leava (Futuna)
+FR	Les Sables D Olonne	Les Sables-d'Olonne
+FR	Mare	Maré
+FR	Mata Utu	Mata-Utu
+FR	Matavai	Matavai (Tahiti)
+FR	Montoir De Bretagne	Montoir-de-Bretagne
+FR	Nantes Salorges	Nantes
+FR	Nantes Usine Brulee	Nantes (Usine Brûlée)
+FR	Ouinne	Ouinné
+FR	Ouvea	Ouvéa
+FR	Paimboeuf	Paimbœuf
+FR	ticon/pauillac-192-fra-refmar	-
+FR	Pauillac Trompeloup	Pauillac
+FR	Pointe Pitre	Pointe-à-Pitre
+FR	Pont Du Brault	Pont du Brault
+FR	Port Bloc	Le Verdon (Port-Bloc)
+FR	Port Camargue	Port-Camargue
+FR	Port Ferreol	Port-Ferréol
+FR	Port La Nouvelle	Port-la-Nouvelle
+FR	Port Tudy	Groix (Port-Tudy)
+FR	Port Vendres	Port-Vendres
+FR	Reunion	Pointe des Galets
+FR	Richard	Phare de Richard
+FR	Rikitea Warf	-
+FR	ticon/rikitea-016-fra-uhslc_fd	-
+FR	Saint Gildas	Pointe Saint-Gildas
+FR	Saint Jean De Luz Socoa	Saint-Jean-de-Luz
+FR	Ciboure	-
+FR	Saint Malo	Saint-Malo
+FR	Saint Martin	Saint-Martin
+FR	Saint Nazaire	Saint-Nazaire
+FR	Saint Quay Portrieux	Saint-Quay-Portrieux
+FR	Sainte Marie	Sainte-Marie
+FR	Sete	Sète
+FR	ticon/nuku_hiva-795-fra-refmar	-
+FR	ticon/makemo-586-fra-refmar	-
+FR	Saint Paul	-
+FR	Ile Possession Crozet	-
+MC	Monaco Fontvieille	Monaco
+PF	Papeete Harbor	-
+GB	St Helier Jersey	Saint-Hélier
+GB	St Marys	St Mary's (Scilly)
+GB	Port Eri Isle of Man	Port Erin
+GB	Liverpool Gladstone Dock	Liverpool
+GB	Port Ellen Islay	Port Ellen (Islay)
+GB	Deal Pier	Deal
+GB	Swanage Pier	Swanage
+GB	Teignmouth Pier	Teignmouth
+GB	Sandown Pier	Sandown
+GB	Hastings Pier	Hastings
+GB	West Bay Harbour	West Bay
+GB	Stanley	-
+GB	Port Stanley	Port Stanley
+GB	Dover	Douvres (Dover)
+IE	Aranmore Island Leabgarrow	Aranmore
+IE	Ballycotton Harbour	Ballycotton
+IE	Castletownbere Port	-
+IE	Dingle Harbour	Dingle
+IE	Dublin Port	Dublin
+IE	River Tolka	-
+IE	Dunmore East Harbour	Dunmore East
+IE	Fenit OPW Station	Fenit
+IE	Galway Port	Galway
+IE	Killybegs Port	Killybegs
+IE	Kilrush Lough	Kilrush
+IE	Kinvara Unreferenced	Kinvara
+IE	Skerries Harbour	Skerries
+IE	Union Hall Harbor 2	Union Hall
+IE	Wexford Harbour	Wexford
+IE	Newport Burrishoole	Newport
+ES	Alicante I	Alicante
+ES	Cadiz	Cadix
+ES	La Coruna	La Corogne
+ES	Malaga	Málaga
+ES	Palma	Palma
+ES	SCruz d Palma	Santa Cruz de la Palma
+ES	Cruz	Santa Cruz de la Palma
+PT	Angra Heroismo	Angra do Heroísmo
+PT	Horta Azores	Horta
+PT	Lagos Algarve	Lagos
+PT	Macau	Macao
+PT	Porto Grande	Mindelo
+NL	Amelander Westgat platform	Ameland
+NL	Brouwershavensche Gat 08	Brouwershavense Gat
+NL	Euro platform	Europlatform
+NL	IJmuiden buitenhaven	IJmuiden
+NL	Lichteiland Goeree	Goeree
+NL	Sint Annaland Haven Steiger	Sint Annaland
+NL	Stellendam buiten	Stellendam
+NL	Terschelling Noordzee	Terschelling (Noordzee)
+NL	Vlissingen	Flessingue (Vlissingen)
+NL	Petten zuid	Petten
+NL	Werkendam buiten	Werkendam
+NL	Texel Noordzee	Texel (Noordzee)
+NL	Maasmond stroommeetpaal	Hoek van Holland
+NL	Maeslantkering zeezijde	-
+NL	IJmuiden stroommeetpaal	-
+NL	Antwerpen Prosperpolder	Anvers (Prosperpolder)
+DE	Bakea	Bake A
+DE	Bhvalterleuchtturm	Bremerhaven
+DE	Borkumfischerbalje	Borkum
+DE	Bremervrdeuw	Bremervörde
+DE	Brunsbttelmpm	Brunsbüttel
+DE	Bsum	Büsum
+DE	Buttelerhrne	Butteler Hörne
+DE	Dagebll	Dagebüll
+DE	Eckernfrde	Eckernförde
+DE	Eidersperrwerkap	Eidersperrwerk
+DE	Elmshornhafen	Elmshorn
+DE	Emdenneueseeschleuse	Emden
+DE	Emshrn	Emshörn
+DE	Fahrenholzup	Fahrenholz
+DE	Friedrichstadtstrassenbrcke	Friedrichstadt
+DE	Glckstadt	Glückstadt
+DE	Grosseweserbrcke	Brême (Bremen)
+DE	Helgolandbinnenhafen	Helgoland
+DE	Herbrumhafendamm	Herbrum
+DE	Hrnum	Hörnum
+DE	Ilmenausperrwerkap	Ilmenau
+DE	Itzehoehafen	Itzehoe
+DE	Jadeweserport	JadeWeserPort
+DE	Kielholtenau	Kiel-Holtenau
+DE	Krckausperrwerkap	Krückau
+DE	Lbeckbauhof	Lübeck
+DE	Ledasperrwerkup	Leer
+DE	Leuchtturmalteweser	Alte Weser
+DE	Listaufsylt	List auf Sylt
+DE	Ltkiel	Leuchtturm Kiel
+DE	Norderneyriffgat	Norderney
+DE	Oldenburgdrielake	Oldenburg
+DE	Otterndorfmpm	Otterndorf
+DE	Pellwormanleger	Pellworm
+DE	Robbensdsteert	Robbensüdsteert
+DE	Scharhrn	Scharhörn
+DE	Timmendorfpoel	Timmendorf (Poel)
+DE	Tnning	Tönning
+DE	Travemnde	Travemünde
+DE	Wangeroogenord	Wangerooge
+DE	Warnemnde	Warnemünde
+DE	Whvaltervorhafen	Wilhelmshaven
+DE	Wittdn	Wittdün
+IT	Genova	Gênes (Genova)
+IT	LaSpezia	La Spezia
+IT	Livorno	Livourne (Livorno)
+IT	Napoli	Naples (Napoli)
+IT	Venezia	Venise (Venezia)
+SE	Barseback	Barsebäck
+SE	Brofjorden Sjov	Brofjorden
+SE	Falkenberg 2 Sjov	Falkenberg
+SE	Flinten16 Sjov	-
+SE	Goteborg Eriksberg	Göteborg
+SE	Goteborg Larjeholm	-
+SE	Goteborgorsh	-
+SE	Halmstad Sjov	Halmstad
+SE	Helsingborg Sjov	Helsingborg
+SE	Malmo	Malmö
+SE	Marstrand Sjov	Marstrand
+SE	Mavholmsbadan Sjov	-
+SE	Skanor	Skanör
+SE	Smogen	Smögen
+SE	Vinga Sjov	Vinga
+FI	Hamina Pitajansaari	Hamina
+DK	Ammassalik	-
+DK	Ilulissat	-
+DK	Nuuk Godthaab	Nuuk
+DK	Qaqortoq	-
+DK	Thule Pituffik	-
+DK	Grønlandshavnen, Aalborg	Aalborg
+DK	Middelfart Lystbådehavn	Middelfart
+DK	Sletten Havn, Humlebæk	Humlebæk
+DK	Nordby	Esbjerg (Nordby)
+DK	Hvide Sande kyst	Hvide Sande
+DK	Thorsminde kyst	Thorsminde
+DK	Thyborøn kyst	Thyborøn
+DK	Kastrup Havn	Copenhague (Kastrup)
+DK	Hellerup Havn	Copenhague (Hellerup)
+NZ	Bengunn	Ben Gunn
+NZ	Dogisland	Dog Island
+NZ	Freshwaterbasin	Freshwater Basin
+NZ	Jacksonbay	Jackson Bay
+NZ	Manubay	Manu Bay
+NZ	Marsdenpt	Marsden Point
+NZ	Motuaraisland	Motuara Island
+NZ	Moturikiisland	Moturiki Island
+NZ	Okukaribay	Okukari Bay
+NZ	Opotikiwharf	Opotiki
+NZ	Portchalmers	Port Chalmers
+NZ	Portohopewharf	Port Ohope
+NZ	Porttaranaki	Port Taranaki
+NZ	Poutopoint	Pouto Point
+NZ	Rangitaikiriver	Rangitaiki
+NZ	Spitwharf	Spit Wharf
+NZ	Sumnerhead	Sumner Head
+NZ	Tamakiriver	Tamaki
+NZ	Tewekabay	Te Weka Bay
+NZ	Townbasin	Whangarei
+NZ	Waihopairiverentrance	Waihopai
+NZ	Weitiriverentrance	Weiti
+CA	Baie Comeau	Baie-Comeau
+CA	Becancour	Bécancour
+CA	Cap Aux Meules	Cap-aux-Meules
+CA	Ile Dentree	Île d'Entrée
+CA	L Cornwallis I	Little Cornwallis
+CA	La Grande RivierePq	La Grande Rivière
+CA	Lile Aux Grues	L'Isle-aux-Grues
+CA	Pointe Au Pere	Pointe-au-Père
+CA	Pointe Au Pic	Pointe-au-Pic
+CA	Port aux basques	Port aux Basques
+CA	Riviere Au Renard	Rivière-au-Renard
+CA	Saint Francois IO	Saint-François (Orléans)
+CA	Saint Laurent IO	Saint-Laurent (Orléans)
+CA	Saint Jean Port Joli	Saint-Jean-Port-Joli
+CA	Saint Joseph De La Rive	Saint-Joseph-de-la-Rive
+CA	Sainte Anne Des Monts	Sainte-Anne-des-Monts
+CA	Sept Iles	Sept-Îles
+CA	St Johns	St. John's
+CA	Trois Rivieres	Trois-Rivières
+CA	WadhamsBC	Wadhams
+CA	Vieux Quebec	Québec
+MX	Campeche Flotador	Campeche
+MX	Frontera Radar	Frontera
+MX	IslaMujeres Radar	Isla Mujeres
+MX	LaPaz Flotador	-
+MX	SalinaCruz NivelCBS	-
+MX	Zihuatenajo Gro	Zihuatanejo
+MX	Mazatlan	Mazatlán
+BR	Belem USCGS	Belém
+BR	Canavieiras USCGS	Canavieiras
+BR	Recife USCGS	Recife
+BR	Salvador USCGS	Salvador
+BR	Rio de Janeiro CG	Rio de Janeiro
+BR	Ilha Fiscal RJ	-
+BR	Santana SSN	Santana
+BR	Macae	Macaé
+BR	Fer de Noronha	Fernando de Noronha
+BR	Peter and Paul Rocks	Saint-Pierre-et-Saint-Paul
+JP	Aomoriko	Aomori
+JP	Choshigyoko	Choshi
+JP	Esashiko	Esashi
+JP	Fushikitoyama Fushiki	Fushiki
+JP	Fushikitoyamako	-
+JP	Hachijyoujima	Hachijojima
+JP	Hirarako	Hirara
+JP	Hondoseto	Hondo
+JP	Ishikariko	Ishikari
+JP	Iwanaiko	Iwanai
+JP	Kanazawako	Kanazawa
+JP	Kashimako	Kashima
+JP	Kiritappuko	Kiritappu
+JP	Koudutou	Kozushima
+JP	Kujiko	Kuji
+JP	Kurihamako	Kurihama
+JP	Kutsugatako	Kutsugata
+JP	Matsumaeko	Matsumae
+JP	Miyazakiko	Miyazaki
+JP	Moriko	Mori
+JP	Nakgusukuwanko	Nakagusuku
+JP	Nanaoko	Nanao
+JP	Nemuroko	Nemuro
+JP	Niigatahigashi	Niigata
+JP	Niigatakonishiko	-
+JP	Okushiriko	-
+JP	Oodomari	Odomari
+JP	Ooita	Oita
+JP	Rumoiko	Rumoi
+JP	Sakatako	Sakata
+JP	Sendaiko	Sendai
+JP	Setanako	Setana
+JP	Shibushiko	Shibushi
+JP	Shimizuminato	Shimizu
+JP	Shiraoiko	Shiraoi
+JP	Tokachiko	Tokachi
+JP	Tomakomainishiko	Tomakomai
+JP	Tomakomaihigashiko	-
+JP	Tsushimahidakatsu	Hitakatsu
+JP	Ubeko	Ube
+AS	PAGO PAGO Harbor	Pago Pago
+FJ	SUVA HARBOR	Suva
+FM	CHUUK, Moen Island	Chuuk
+ID	Djakarta, Java	-
+HT	Portu Prince	Port-au-Prince
+HT	St Louis du Sud	Saint-Louis-du-Sud
+TT	Portf Spain	Port of Spain
+VC	Kingstow	Kingstown
+CI	Abidjanridi	Abidjan
+AQ	Dumont dUrville	Dumont-d'Urville
+IS	Reykjavik	Reykjavík
+ST	Sao Tome	São Tomé
+TO	Nukualofa	Nuku'alofa
+CL	Easter	Hanga Roa
+CL	Valparaiso	Valparaíso
+AU	Macquarie Is	Macquarie Island
+AU	Christmas	Christmas Island
+AU	Cocos	Cocos Islands
+AU	Melbourne Williamstown	Melbourne
+AU	Fort Denison	Sydney (Fort Denison)
+SG	Tanjong Pagar	Singapour
+CM	Port Sonara	Limbé
+MV	Male	Malé
+AO	Mocamedes	Moçâmedes
+CV	Praia Cape Verde	Praia
+SC	Pt La Rue	Pointe La Rue
+BH	Mina Sulman	Manama
+MM	Akyab Sittwe	Sittwe
+ZA	Luderitz	Lüderitz
+ZA	Cape Town	Le Cap
+EG	Alexandria	Alexandrie
+GT	Puerto Quetza	Puerto Quetzal
+TZ	Dar Es Salaam	Dar es Salaam
+ES	ticon/arrecife-205a-esp-uhslc_rq	-
+GB	ticon/ascension-291a-gbr-uhslc_rq	-
+NL	ticon/brouwershavensche_gat_punt_02-brouwhvsgt02-nld-rws	-
+SE	ticon/goteborg_agnesberg-33095-swe-smhi	-
+SE	ticon/goteborg_krossholmen-33089-swe-smhi	-
+SE	ticon/goteborg_tingstadstunneln-33093-swe-smhi	-
+SE	ticon/flinten7_sjov-35137-swe-smhi	-
+US	noaa/9455920	Anchorage (AK)
+US	noaa/9457292	Kodiak (AK)
+US	noaa/9455500	Seldovia (AK)
+US	noaa/8545240	Philadelphie (PA)
+US	noaa/9447130	Seattle (WA)
+US	noaa/9454240	Valdez (AK)
+US	noaa/8519050	Staten Island (NY)
+US	noaa/8761927	New Canal Station (LA)
+US	noaa/8722548	PGA Boulevard Bridge (FL)
+US	noaa/8663858	Awendaw Creek (SC)
+US	noaa/8638863	Chesapeake Bay Tunnel (VA)
+US	noaa/9465438	Goodnews Bay (AK)
+US	noaa/8669246	Brighton Beach (SC)
+US	noaa/8728229	Shell Point, Walker Creek (FL)
+US	noaa/9454662	Snug Harbor, Knight Island
+US	noaa/9456173	Snug Harbor, Chisik Island
+US	noaa/8723423	Turkey Point, Biscayne Bay
+US	noaa/9414509	Dumbarton Bridge (CA)
+US	noaa/9455204	Northwestern Fiord (AK)
+US	noaa/8636941	Richmond (VA)

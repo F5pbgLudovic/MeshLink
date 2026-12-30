@@ -130,6 +130,8 @@ struct AppHost : RadioFace::Host {
     void fetchWeather(int s, double la, double lo, uint32_t t) override { if (!demo) webWeather(s, la, lo, t); }
     void fetchForecast(int s, double la, double lo) override { if (!demo) webForecast(s, la, lo); }
     bool fetchIss(void) override { return demo || webIss(); }
+    bool fetchTown(const char *s) override { if (!demo) webTown(s); return !demo; }
+    bool locate(int k) override { return os->locate(demo ? 0 : k); }
     float scale(void) override { return canvas.step / 8.f; }
     void tell(const char *a, const char *b) override { if (!os->foreground()) os->notify(a, b); }
     bool load(const char *n, void *p, size_t k) override
@@ -295,16 +297,25 @@ void appPress(bool down)
     else if (pointer.down && !pointer.seen) pointer.late = true; // relache avant d'avoir ete lu : le sera juste apres
     else pointer.down = false;
 }
+static bool roll(lv_obj_t *o, int d) // vrai : il defile
+{
+    if (!lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE)) return false;
+    lv_point_t e;
+    lv_obj_get_scroll_end(o, &e); // partir de l'arrivee du mouvement en cours : les crans rapides s'ajoutent
+    const bool wide = lv_obj_get_scroll_dir(o) == LV_DIR_HOR;
+    if (wide) lv_obj_scroll_to_x(o, e.x - d, LV_ANIM_ON);
+    else if (lv_obj_get_scroll_top(o) > 0 || lv_obj_get_scroll_bottom(o) > 0) lv_obj_scroll_to_y(o, e.y - d, LV_ANIM_ON);
+    else return false;
+    return true;
+}
 void appWheel(int d)
 {
     lv_point_t p = {pointer.x, pointer.y};
     lv_obj_t *o = lv_indev_search_obj(lv_screen_active(), &p);
-    for (; o; o = lv_obj_get_parent(o)) {
-        if (!lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE)) continue;
-        lv_point_t e;
-        lv_obj_get_scroll_end(o, &e); // partir de l'arrivee du mouvement en cours : les crans rapides s'ajoutent
-        if (lv_obj_get_scroll_dir(o) == LV_DIR_HOR) { lv_obj_scroll_to_x(o, e.x - d, LV_ANIM_ON); break; }
-        if (lv_obj_get_scroll_top(o) > 0 || lv_obj_get_scroll_bottom(o) > 0) { lv_obj_scroll_to_y(o, e.y - d, LV_ANIM_ON); break; }
+    while (o && !roll(o, d)) o = lv_obj_get_parent(o);
+    for (uint32_t i = 0; !o && i < lv_obj_get_child_count(lv_screen_active()); i++) { // a cote de la liste : elle defile quand meme
+        lv_obj_t *q = lv_obj_get_child(lv_screen_active(), i);
+        if (!lv_obj_has_flag(q, LV_OBJ_FLAG_HIDDEN) && lv_obj_get_scroll_dir(q) != LV_DIR_HOR && roll(q, d)) o = q;
     }
     lv_display_trigger_activity(nullptr);
 }
