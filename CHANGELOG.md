@@ -4,7 +4,7 @@
 
 Une version comprend toujours MeshLink (Windows), MeshLink PC, l'application Android et l'interface de l'écran. *Each version includes MeshLink (Windows), MeshLink PC, the Android app and the screen interface.*
 
-Seule la dernière version est à télécharger : elle contient tout ce que les précédentes ont apporté. Le code source de chacune reste dans les [étiquettes du dépôt](https://github.com/F5pbgLudovic/MeshLink/tags). *Only the latest version is offered for download, and it includes everything below; the source code of each version stays under the repository tags.*
+La dernière version contient tout ce que les précédentes ont apporté : inutile de les installer. Le code source de chacune reste dans les [étiquettes du dépôt](https://github.com/F5pbgLudovic/MeshLink/tags). *The latest version includes everything below, so there is no need to install earlier ones; the source code of each version stays under the repository tags.*
 
 ## 1.06 (2026-12-30)
 
