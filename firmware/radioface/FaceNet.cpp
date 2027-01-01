@@ -1,5 +1,6 @@
 // MeshLink - (c) 2026 F5PBG - GPL v3
 // Donnees publiques : hamqsl.com (N0NBH), swpc.noaa.gov (tempetes), dxsummit.fi, orbite de l'ISS (celestrak.org, sinon amsat.org), villes (open-meteo.com) et serveurs meteo (Weather.h).
+// Stations entendues : brandmeister.network (DMR) et ysf-france.fr (C4FM), seulement pendant que la page est affichee.
 // Seuls partent la position arrondie a 1 km environ, vers le serveur meteo choisi, et le nom de ville tape dans la page Autre lieu.
 #if defined(ARDUINO_ARCH_ESP32)
 #include "FaceNet.h"
@@ -9,6 +10,7 @@
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
 #include <esp_heap_caps.h>
+#include <esp32s3/rom/miniz.h> // decompression, deja dans la puce
 #include <mbedtls/platform.h>
 
 int faceNetWifi(void)
@@ -47,6 +49,7 @@ static bool get(const char *url, String &out, size_t head = 0)
         if (i == 40) { ILOG_WARN("MeshLink: memoire interne trop basse pour Internet : %u", (unsigned)ESP.getFreeHeap()); return false; }
         vTaskDelay(250);
     }
+    const uint32_t before = ESP.getFreeHeap(), low = ESP.getMinFreeHeap(); // au journal : ce que chaque demande prend
     WiFiClientSecure c;
     c.setInsecure(); // donnees publiques, sans secret
     c.setTimeout(10);
@@ -71,7 +74,9 @@ static bool get(const char *url, String &out, size_t head = 0)
             else vTaskDelay(10);
         }
     } else if (r == 200 && h.getSize() < 20000) out = h.getString();
+    const uint32_t during = ESP.getFreeHeap();
     h.end();
+    ILOG_INFO("MeshLink: memoire interne : %u avant %.24s, %u pendant, au plus bas %u puis %u", (unsigned)before, url + 8, (unsigned)during, (unsigned)low, (unsigned)ESP.getMinFreeHeap());
     return r == 200 && out.length() > 0;
 }
 static int tag(const String &s, const char *t)
@@ -141,8 +146,11 @@ static void job(void *)
         if ((w & 16) && !sGotFc) {
             const int v = sServer;
             fcUrl(v, sLat, sLon, u, sizeof(u));
-            sGotFc = get(u, s) && fcParse(s.c_str(), v, sFc);
-            ILOG_INFO("MeshLink: previsions %d : %d octets, %s", v, (int)s.length(), sGotFc ? "lues" : "echec");
+            const bool good = get(u, s) && fcParse(s.c_str(), v, sFc);
+            const int size = s.length();
+            if (good) { s = ""; fcGustUrl(sLat, sLon, u, sizeof(u)); if (get(u, s)) fcGusts(s.c_str(), sFc); }
+            ILOG_INFO("MeshLink: previsions %d : %d octets, %s", v, size, !good ? "echec" : sFc.mix ? "lues, rafales de quatre modeles" : "lues, rafales de ce modele seul");
+            sGotFc = good;
         }
         for (int i = 0; i < 2 && (w & 32) && !sGotOrb; i++) { // CelesTrak, sinon l'AMSAT
             s = "";
@@ -156,6 +164,111 @@ static void job(void *)
     vTaskDelete(nullptr);
 }
 static volatile bool sReady;
+
+// ---- stations entendues (Voice.h) : une tache a part, tant que la page est affichee. Une seule connexion a la fois : elle se ferme quand une autre demande est en route
+static volatile uint8_t sVoWant, sVoTell[2]; // sVoTell : etat a annoncer, + 1
+static volatile int sVoLand, sVoFrom, sVoN;  // sVoN : stations a prendre, du pays sVoFrom
+static volatile uint32_t sVoNow;
+static volatile bool sVoBusy;
+static Heard *sVo;
+static WiFiClientSecure *sVoNet;
+static HTTPClient *sVoWeb;
+struct Sink : Stream { // la reponse, dans la grande memoire
+    enum { ROOM = 90000 };
+    char *p; size_t n;
+    size_t write(uint8_t c) override { return write(&c, 1); }
+    size_t write(const uint8_t *b, size_t k) override { if (n + k < ROOM) { memcpy(p + n, b, k); n += k; } return k; }
+    int available(void) override { return 0; }
+    int read(void) override { return -1; }
+    int peek(void) override { return -1; }
+};
+static Sink *sSink;
+enum { TEXT = 250000 };
+static char *sText; // la reponse decompressee
+static tinfl_decompressor *sZip;
+static bool unzip(const uint8_t *b, size_t n) // gzip : un en-tete, les donnees, puis huit octets de controle
+{
+    if (n < 20 || b[2] != 8) return false;
+    size_t p = 10;
+    if (b[3] & 4) p += 2 + b[10] + b[11] * 256;
+    for (int f = 8; f <= 16; f <<= 1) if (b[3] & f) { while (p < n && b[p]) p++; p++; } // nom, commentaire
+    if (b[3] & 2) p += 2;
+    if (p + 8 >= n) return false;
+    size_t in = n - p - 8, out = TEXT;
+    tinfl_init(sZip);
+    const tinfl_status r = tinfl_decompress(sZip, b + p, &in, (mz_uint8 *)sText, (mz_uint8 *)sText, &out, TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF);
+    sText[r == TINFL_STATUS_DONE ? out : 0] = 0;
+    return r == TINFL_STATUS_DONE;
+}
+static bool voAsk(const char *url, const char *body, char **out)
+{
+    while (sBusy && sVoWant) { sVoNet->stop(); vTaskDelay(100); }
+    for (int i = 0; !sVoNet->connected() && ESP.getFreeHeap() < 60000; i++) { if (i == 40 || !sVoWant) return false; vTaskDelay(250); }
+    const bool open = sVoNet->connected(); // connexion gardee : le serveur a pu la fermer entre-temps
+    sSink->n = 0;
+    sVoWeb->setReuse(true);
+    sVoWeb->setUserAgent("MeshLink/" FACE_VERSION);
+    sVoWeb->setTimeout(10000);
+    if (!sVoWeb->begin(*sVoNet, url)) return false;
+    sVoWeb->addHeader("Accept-Encoding", "gzip"); // sept fois moins a recevoir
+    if (body) sVoWeb->addHeader("Content-Type", "text/plain;charset=UTF-8");
+    const int r = body ? sVoWeb->POST((uint8_t *)body, strlen(body)) : sVoWeb->GET();
+    const bool ok = r == 200 && sVoWeb->writeToStream(sSink) >= 0;
+    sVoWeb->end();
+    if (!ok) sVoNet->stop();
+    if (r < 0 && open && sVoWant) return voAsk(url, body, out); // une seule fois : elle n'est plus ouverte
+    sSink->p[sSink->n] = 0;
+    *out = sSink->p;
+    if (ok && sSink->n > 2 && (uint8_t)sSink->p[0] == 0x1f && (uint8_t)sSink->p[1] == 0x8b) {
+        if (!unzip((const uint8_t *)sSink->p, sSink->n)) { ILOG_WARN("MeshLink: stations entendues : %u octets illisibles", (unsigned)sSink->n); return false; }
+        *out = sText;
+    }
+    if (!ok) ILOG_WARN("MeshLink: stations entendues : reponse %d, memoire interne %u", r, (unsigned)ESP.getFreeHeap());
+    return ok;
+}
+static void voJob(void *)
+{
+    mbedtls_platform_set_calloc_free(roomy, heap_caps_free);
+    if (!sVo) sVo = (Heard *)heap_caps_malloc(VO_BATCH * sizeof(Heard), MALLOC_CAP_SPIRAM);
+    sSink = new Sink;
+    sSink->p = (char *)heap_caps_malloc(Sink::ROOM + 1, MALLOC_CAP_SPIRAM);
+    sText = (char *)heap_caps_malloc(TEXT + 1, MALLOC_CAP_SPIRAM);
+    sZip = (tinfl_decompressor *)heap_caps_malloc(sizeof(tinfl_decompressor), MALLOC_CAP_SPIRAM);
+    sVoNet = new WiFiClientSecure;
+    sVoWeb = new HTTPClient;
+    sVoNet->setInsecure(); // donnees publiques, sans secret
+    sVoNet->setTimeout(10);
+    VoRun run;
+    run.start();
+    uint32_t told = 0, seen = 0, reads = 0, bytes = 0;
+    while (sVoWant && sVo && sSink->p && sText && sZip) {
+        while (sVoN && sVoWant) vTaskDelay(20); // les precedentes ne sont pas encore prises
+        const int land = sVoLand;
+        const uint32_t wait = run.step(sVoWant, land, millis(), sVoNow, voAsk, sVo, [&](int n) { while (sVoN && sVoWant) vTaskDelay(20); if (!sVoN) { sVoFrom = land; sVoN = n; } seen += n; for (int i = 0; i < 100 && sVoN; i++) vTaskDelay(20); }, [](int mode, int state) { sVoTell[mode == VO_C4FM] = state + 1; });
+        reads++;
+        bytes += sSink->n;
+        if (!told || millis() - told > 60000) { ILOG_INFO("MeshLink: stations entendues : %u lectures, %u Ko, %u stations, memoire interne %u, au plus bas %u, pile %u", (unsigned)reads, (unsigned)(bytes / 1024), (unsigned)seen, (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMinFreeHeap(), (unsigned)uxTaskGetStackHighWaterMark(nullptr)); told = millis() | 1; }
+        for (uint32_t t = millis(); sVoWant && millis() - t < wait;) vTaskDelay(50);
+    }
+    ILOG_INFO("MeshLink: stations entendues : fin, %u lectures, %u Ko", (unsigned)reads, (unsigned)(bytes / 1024));
+    delete sVoWeb;
+    delete sVoNet;
+    heap_caps_free(sSink->p);
+    heap_caps_free(sText);
+    heap_caps_free(sZip);
+    delete sSink;
+    sVoBusy = false;
+    vTaskDelete(nullptr);
+}
+void faceNetVoice(int modes, int land, uint32_t now)
+{
+    sVoLand = land;
+    sVoNow = now;
+    sVoWant = WiFi.status() == WL_CONNECTED ? modes : 0;
+    if (!sVoWant || sVoBusy || !sReady) return;
+    sVoBusy = true;
+    if (xTaskCreate(voJob, "stations", 12288, nullptr, 1, nullptr) != pdPASS) sVoBusy = false;
+}
 static void start(uint8_t w)
 {
     __atomic_fetch_or(&sWant, w, __ATOMIC_SEQ_CST);
@@ -199,6 +312,11 @@ void faceNetPoll(RadioFace *f, bool ready)
 {
     sReady = ready;
     if (sWant && !sBusy) start(0);
+    if (sVoN) {
+        if (sVoFrom == f->vc.land) f->heard(sVo, sVoN); // sinon le choix a change entre-temps
+        sVoN = 0;
+    }
+    for (int i = 0; i < 2; i++) if (sVoTell[i]) { const int s = sVoTell[i] - 1; sVoTell[i] = 0; if (sVoWant) f->voiceState(i ? VO_C4FM : VO_DMR, s); }
     if (sGotTown) {
         f->towns(sTold, sTown, sTowns);
         sGotTown = false;

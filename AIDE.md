@@ -1,4 +1,4 @@
-# MeshLink 1.06 : aide
+# MeshLink 1.07 : aide
 
 *[English](HELP.md) · [Présentation](README.md) · [Versions](CHANGELOG.md) · [Télécharger](https://github.com/F5pbgLudovic/MeshLink/releases/latest)*
 
@@ -81,11 +81,21 @@ L'écran peut maintenant quitter l'ordinateur : une prise USB suffit, à portée
 |---|---|
 | l'heure | les réveils |
 | le dessin de la météo | les prévisions |
-| les indices solaires, en haut au centre | leur explication |
+| le vent ou la température du matin, en haut à gauche | les prévisions |
+| les indices solaires, en haut | leur explication |
 | le temps restant d'un minuteur | le minuteur |
 | Messages, Écrire, Stations, Radio, Réglages | ces pages |
 
-En haut à droite, l'écran montre le nom du Wi-Fi et son niveau ; le sigle est barré s'il n'est pas connecté. Sur l'ordinateur et le téléphone, un voyant vert indique que l'appareil est relié, un rouge qu'il ne l'est pas.
+Le bandeau du haut montre, de gauche à droite :
+
+- **le vent** : la plus forte rafale attendue dans les 24 heures, et son heure. Orange à l'approche du seuil de votre alerte, rouge au-delà ;
+- **le matin** : la température la plus basse entre 6 h et 9 h, le lendemain ; avant 6 h, celle du jour même ;
+- **les indices solaires** ;
+- **le Wi-Fi** : les cinq premières lettres du nom du réseau, puis son niveau. Le sigle est barré s'il n'est pas connecté.
+
+Un tiret remplace le vent et la température tant que les prévisions ne sont pas arrivées. Sur l'ordinateur et le téléphone, un voyant vert indique que l'appareil est relié, un rouge qu'il ne l'est pas. Devant lui, « LAN » : relié directement à la passerelle ; « Tél. » : par le téléphone ; « USB » : à l'écran ; « Att. » : attend son tour.
+
+Votre identifiant Meshtastic, le nom long de l'appareil, est au-dessus du S-mètre. Une cloche et l'heure du prochain réveil prennent la place du mot « Locale » quand il doit sonner dans les 24 heures.
 
 Couleurs des indices : vert au calme, orange pour une éruption de classe C ou un Kp de 4, jaune pour la classe M ou un Kp de 5 et 6, rouge pour la classe X ou un Kp de 7 et plus.
 
@@ -95,8 +105,17 @@ Couleurs des indices : vert au calme, orange pour une éruption de classe C ou u
 - **Jaune** : un message pour vous, privé ou qui cite votre indicatif. **Bleu** : un message que vous avez envoyé.
 - **Écrire à tous** : bouton « Écrire ». La touche du haut change de canal à chaque appui.
 - **Écrire en privé** : ouvrez « Stations » et touchez votre correspondant.
-- Quatre phrases toutes prêtes s'ajoutent d'un appui. Pour en changer une, écrivez votre texte, puis gardez le doigt sur la phrase à remplacer.
+- **Accents** : gardez le doigt sur une lettre, puis touchez l'accent voulu. Les lettres concernées portent un petit rappel dans leur coin. La touche « éèà » les montre tous.
+- **Smileys** : la touche 🙂 ouvre quatre pages de 32 dessins ; « ‹ » et « › » passent de l'une à l'autre, « abc » revient aux lettres. Un smiley compte pour quatre lettres ou plus dans la longueur du message.
+- **Mots proposés** : dès les premières lettres, jusqu'à quatre mots s'affichent au-dessus du clavier, avec leurs accents. Touchez-en un pour finir le vôtre. Les noms des stations entendues sont proposés aussi. Rien n'est envoyé ni retenu : la liste des mots est dans l'appareil.
+- **Dicter, sur le téléphone** : touchez le micro, à droite des phrases, et parlez. Le texte s'ajoute au message ; relisez-le avant d'envoyer. C'est la dictée vocale du téléphone qui écoute, le plus souvent celle de Google, selon ses propres règles : MeshLink n'a pas accès au micro et ne reçoit que le texte. Pendant la frappe d'un mot, les mots proposés prennent la place du micro ; il revient après une espace.
+- **Confirmer l'envoi** : « envoyer » montre le message et son destinataire. « Envoyer » le fait partir, « Annuler » y revient pour le corriger. Sur l'ordinateur, la touche Entrée demande puis confirme, Échap annule.
+- Quatre phrases toutes prêtes s'ajoutent d'un appui. Elles laissent la place aux mots proposés pendant la frappe et reviennent après une espace. Pour en changer une, écrivez votre texte, terminez par une espace, puis gardez le doigt sur la phrase à remplacer.
+
+![Mots proposés, accents et smileys](docs/ecran-clavier.png)
+
 - Les 30 derniers messages sont gardés.
+- Après la lecture d'un message, la liste reste où vous l'aviez laissée. Toutes les listes font de même ; elles repartent du haut quand vous êtes repassé par l'horloge ou une autre page.
 
 ### Stations
 
@@ -123,9 +142,15 @@ Elle reste complète : Réglages > « Meshtastic ». Un onglet à droite ramène
 
 Glissez le doigt **vers la droite** pour passer à la page suivante, **vers la gauche** pour revenir :
 
-**Horloge › Minuteur › Météo › Marées › Carte › ISS › Concours**
+**Horloge › Minuteur › Météo › Marées › Carte › ISS › Concours › DMR et C4FM**
 
-Depuis l'horloge, glisser vers la gauche mène directement aux concours. La flèche en haut à gauche ramène à l'horloge, comme trois minutes sans toucher l'écran. Chaque page peut se masquer dans Réglages > Horloge.
+Depuis l'horloge, glisser vers la gauche mène directement aux stations entendues en DMR et en C4FM. La flèche en haut à gauche ramène à l'horloge, comme trois minutes sans toucher l'écran. Chaque page peut se masquer dans Réglages > Horloge.
+
+### Défilement automatique
+
+Gardez le doigt une seconde sur l'horloge ou une page à glisser, puis choisissez **15 s, 30 s, 1 min, 2 min ou 5 min**. Les pages se suivent alors toutes seules, jusqu'au prochain appui sur l'écran ; cet appui arrête le défilement et n'ouvre rien. La page Minuteur est sautée : un minuteur en marche se voit sur l'horloge. Sur l'ordinateur, le défilement se choisit aussi par un clic droit.
+
+Un message, une sonnerie ou une alerte passe devant, puis le défilement reprend. La nuit, l'affichage de nuit prend sa place jusqu'au matin, sauf si vous le lancez pendant la nuit.
 
 ### Minuteur
 
@@ -165,6 +190,17 @@ Depuis l'horloge, glisser vers la gauche mène directement aux concours. La flè
 - **Concours** : ceux qui ont lieu et ceux qui viennent. Touchez une ligne pour voir les dates, les bandes, les modes et ce qu'il faut envoyer. En couleur, les plus grands ; en gris, les rendez-vous de chaque semaine. La touche en haut à droite choisit les modes, les bandes et l'heure affichée.
 - Les dates des concours sont calculées d'après la règle de chaque organisateur, sans Internet : vérifiez-les chez lui avant de participer.
 
+### Stations entendues en DMR et en C4FM
+
+![Stations entendues et choix du pays](docs/ecran-stations.png)
+
+- Les dernières stations d'un pays, **la plus récente en haut** : heure, indicatif, prénom ou poste, groupe (TG en DMR, DG-ID en C4FM) et mode. En vert, celles qui émettent. Glissez la liste pour remonter dans le temps : elle garde 500 stations, jusqu'à l'arrêt de l'appareil.
+- La touche en haut à droite choisit **le pays** (France au départ, 13 pays ou « Tous ») et les modes. L'outre-mer est compté avec la France.
+- **DMR** : le réseau BrandMeister, en direct. La liste commence à se remplir quand vous ouvrez la page.
+- **C4FM** : le réflecteur YSF-France, relu toutes les 30 secondes. Les stations étrangères n'y sont que si elles passent par ce réflecteur.
+- Ce sont les stations passées par ces réseaux, et non celles que votre antenne reçoit. Le D-STAR n'est pas proposé.
+- Il faut Internet. La lecture a lieu seulement pendant que la page est affichée, et deux minutes après. Sur le téléphone, comptez environ 8 Mo par heure.
+
 ## 5. Les réglages de l'écran
 
 Cinq menus, en bas de la page Réglages. La valeur de départ est en gras.
@@ -179,6 +215,7 @@ Cinq menus, en bas de la page Réglages. La valeur de départ est en gras.
 | Chiffres | **Modernes**, 7 segments |
 | Sous l'heure | **Date**, Soleil, Dernier message |
 | Pages, en glissant le doigt | Minuteur, Météo, Carte, ISS, Concours, Marées : **toutes** |
+| Stations entendues | **DMR et C4FM**, page montrée ou masquée |
 | Retour à l'horloge | **Après 3 min**, Jamais |
 
 **Style**
@@ -201,6 +238,7 @@ Cinq menus, en bas de la page Réglages. La valeur de départ est en gras.
 | À l'arrivée | **Son et lumière**, Rien, Son, Lumière |
 | Passages de l'ISS | **Pas d'alerte**, ou 2, 5, 10, 15 minutes avant |
 | Vent et orage | voir [l'alerte](#9-lalerte-de-vent-et-dorage) |
+| À la place de l'heure | voir [le vent à la place de l'heure](#le-vent-à-la-place-de-lheure) |
 
 **Nuit**
 
@@ -235,9 +273,10 @@ Le GPS est un récepteur à 9600 bauds branché sur la prise Grove I2C de l'écr
 |---|---|
 | ← et → | page précédente ou suivante (à la souris : glisser, bouton enfoncé) |
 | le clavier, Entrée, Ctrl + V | écrire, envoyer, coller |
+| Tab, dans la page Écrire | prendre le premier mot proposé |
 | Échap | revenir |
 | F11 | plein écran |
-| clic droit | menu : premier plan, journal, quitter |
+| clic droit | menu : toujours au premier plan, défilement des pages, journal, quitter |
 
 Un sixième menu, « Appli », règle ce qui est propre à l'ordinateur :
 
@@ -284,6 +323,23 @@ Sur l'ordinateur et le téléphone, Réglages > « Meshtastic » règle toute la
 - Un avertissement précède ce qui peut couper la liaison ou isoler la station.
 - La liste des réglages est contrôlée pour Meshtastic 2.6.11 et 2.7.26.
 
+### Bluetooth de la passerelle
+
+Sur l'ordinateur et le téléphone, Réglages > Radio > « Bluetooth » montre s'il est en marche ou coupé. La touche ouvre ses réglages : marche ou arrêt, et mot de passe de six chiffres. « Voir et enregistrer » les envoie à la passerelle, qui redémarre.
+
+- MeshLink ne se sert pas du Bluetooth. Si vous n'utilisez pas l'application Meshtastic en Bluetooth, coupez-le : avec le code d'usine 123456, toute personne à portée peut lire vos messages, écrire à votre place et changer les réglages.
+- En le remettant en marche, MeshLink vous demande un autre mot de passe que 123456. Un téléphone déjà associé peut avoir à l'être de nouveau.
+
+### Bluetooth de l'écran
+
+![Bluetooth de l'écran](docs/ecran-bluetooth.png)
+
+Sur l'écran, Réglages > Radio > « Bluetooth » règle le Bluetooth de l'écran lui-même, pas celui de la passerelle. Il est coupé au départ, et ne sert qu'à régler l'écran avec l'application Meshtastic d'un téléphone.
+
+1. Touchez « En marche », tapez un mot de passe de six chiffres, puis « Enregistrer et redémarrer ».
+2. L'écran redémarre et montre le mot de passe. L'horloge et le Wi-Fi sont arrêtés pendant ce temps : Meshtastic ne sait pas faire les deux à la fois.
+3. Pour revenir, gardez le doigt sur le logo bleu. L'écran redémarre, puis une seconde fois pour remettre le Wi-Fi.
+
 L'écran garde ses propres réglages, dans son interface Meshtastic d'origine.
 
 ## 9. L'alerte de vent et d'orage
@@ -300,7 +356,7 @@ Réglages > Alertes > Vent et orage, ou la cloche de la page Météo.
 
 L'alerte reste affichée jusqu'à ce que vous touchiez « Vu », avec trois rappels à dix minutes d'intervalle. Sur l'ordinateur et le téléphone, elle est coupée au départ, pour ne pas sonner en même temps que l'écran ; elle ne prévient que si MeshLink PC est ouvert, ou si l'application du téléphone est affichée ou réglée pour rester reliée.
 
-**Ce sont des prévisions, renouvelées toutes les heures, et non une détection de la foudre.** Les rafales viennent directement du modèle choisi. L'orage est jugé d'après la pluie et l'énergie de l'air, car les modèles l'annoncent rarement eux-mêmes. Voici ce que cela aurait donné en 2025 et 2026, comparé aux relevés d'aérodromes français, avec des prévisions à quelques heures :
+**Ce sont des prévisions, renouvelées toutes les heures, et non une détection de la foudre.** La rafale affichée est la valeur du milieu de quatre modèles : Météo-France, ECMWF, DWD et Met Office. Si cette demande échoue, celle du serveur choisi la remplace. Il s'agit de la rafale la plus forte de l'heure, pas du vent moyen. L'orage est jugé d'après la pluie et l'énergie de l'air, car les modèles l'annoncent rarement eux-mêmes. Voici ce que chaque modèle seul aurait donné en 2025 et 2026, comparé aux relevés d'aérodromes français, avec des prévisions à quelques heures :
 
 | Serveur choisi | Rafales de 80 km/h, de septembre à mai (19 jours, 4 aérodromes) | Orages, de juin à août (186 jours, 8 aérodromes) | Orages, d'octobre à mars (20 jours, 4 aérodromes) |
 |---|---|---|---|
@@ -310,6 +366,22 @@ L'alerte reste affichée jusqu'à ce que vous touchiez « Vu », avec trois rapp
 | Met Office | 11 jours annoncés, 12 fausses alertes | 65 sur 100 | 2 |
 
 Pour le vent, la plupart des fausses alertes étaient à moins de 10 km/h du seuil. Pour l'orage, un peu plus d'une alerte sur deux était juste en été ; en hiver, les orages sont rares et mal prévus, avec deux ou trois fausses alertes par saison. À un jour ou plus, toutes ces prévisions sont moins sûres. **Ne comptez pas sur cette seule alerte pour protéger votre matériel.**
+
+### Le vent à la place de l'heure
+
+Quand des rafales d'au moins 110 km/h sont prévues dans les 24 heures, leur vitesse prend la place de l'heure pendant 10 secondes, sans aucun bruit, puis l'heure revient. Cela recommence toutes les cinq minutes tant que ce vent est prévu. Un orage possible se montre de la même façon, juste après le vent s'il y a les deux.
+
+Tout se règle dans Réglages > Alertes > À la place de l'heure, ou par la touche « Horloge » de la page Vent et orage :
+
+| Réglage | Choix |
+|---|---|
+| Montrer les rafales d'au moins | Non, 70, 80, 90, 100, **110**, 120 ou 130 km/h |
+| Montrer un orage possible | **Oui**, Non |
+| Pendant | 5, **10**, 20, 30 secondes ou 1 minute |
+| Toutes les | 1, **5**, 15, 30 minutes ou 1 heure |
+| Combien de temps avant | En cours, 3, 6, 12 ou **24** heures |
+
+« Essayer » montre le résultat, puis ramène au réglage ; « (exemple) » s'affiche si rien n'est prévu. La nuit, l'alerte garde la couleur et la lumière de nuit ; elle ne se montre pas si l'écran est éteint. Cette alerte marche aussi sur l'ordinateur et le téléphone, chacun avec ses réglages. Elle est indépendante de celle qui sonne : l'une peut servir sans l'autre.
 
 ## 10. Mises à jour
 
@@ -336,6 +408,7 @@ Pour chercher tout de suite : Réglages > Appli > Mises à jour > « Chercher »
 | « Heure en attente du réseau » | l'écran attend que deux stations donnent la même heure. Avec le Wi-Fi, il la reçoit d'Internet |
 | Sigle Wi-Fi barré | vérifiez le nom et le mot de passe ; l'écran ne connaît que le Wi-Fi 2,4 GHz |
 | Pas de météo, de DX ou d'indices | il faut le Wi-Fi sur l'écran, ou Internet sur l'ordinateur et le téléphone. Un serveur qui ne répond pas est redemandé tout seul |
+| « sans réponse » dans la page DMR et C4FM | le site ne répond pas ; MeshLink le redemande tout seul. S'il n'y a rien d'autre, c'est qu'aucune station du pays n'a encore émis |
 | « Position inconnue » dans la page Marées | l'appareil n'a pas encore donné sa position : choisissez un port avec la touche « Lieu » |
 | « Position du téléphone inconnue » | activez la localisation du téléphone et autorisez-la pour MeshLink dans les réglages d'Android. Une position approchée suffit |
 | « dernière position connue » dans la page Marées | la position n'est plus permise, ou la localisation est coupée. Touchez le lieu, puis « Position du téléphone ». Répondez « Lorsque vous utilisez l'appli » pour ne plus avoir à le refaire |
@@ -354,6 +427,7 @@ Pour chercher tout de suite : Réglages > Appli > Mises à jour > « Chercher »
 - **Position** : elle est diffusée sur le réseau et peut paraître sur des cartes publiques. Indiquez un locator ou le centre de votre ville. L'écran transmet toujours le centre d'un carré. Une passerelle qui prend sa position d'un GPS ou de l'application transmet le point exact ou approché, selon la précision réglée pour chaque canal (13 bits, environ 3 km, avec les réglages de MeshLink).
 - **Météo** : la position, arrondie à 1 km environ, est envoyée au serveur choisi et à Open-Meteo pour les prévisions. Pour ne rien envoyer : coupez la météo dans Réglages > Radio, masquez la page Météo dans Réglages > Horloge et mettez les deux alertes sur Non.
 - **Marées** : elles sont calculées dans l'appareil. Si vous cherchez une ville, seul le nom écrit est envoyé, à Open-Meteo. Le téléphone ne demande sa position que si vous choisissez « Position du téléphone » : elle est approchée, reste dans le téléphone et n'est jamais transmise.
+- **DMR et C4FM** : la page lit des informations publiques sur brandmeister.network et ysf-france.fr. Rien sur vous ni sur votre station n'est envoyé. Masquée, elle ne demande rien.
 - **ISS** : les passages sont calculés dans l'appareil. L'orbite vient de CelesTrak ou de l'AMSAT, qui ne reçoivent pas votre position.
 - **Mots de passe** : ils vont directement dans l'appareil. MeshLink ne les affiche pas et ne les écrit ni sur le disque ni dans son journal.
 - **Mises à jour** : les programmes interrogent GitHub, sauf si elles sont manuelles, sans rien envoyer sur vous ou votre station. Sur l'ordinateur, pilote, outils et mises à jour ne sont installés qu'après contrôle de leur empreinte. Sur le téléphone, MeshLink n'installe rien lui-même.

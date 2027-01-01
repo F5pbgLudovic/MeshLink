@@ -13,7 +13,7 @@ namespace MeshLink
 {
     public class MainForm : Form
     {
-        public const string Version = "1.06";
+        public const string Version = "1.07";
         const string GaulixPage = "https://gaulix.fr/docs-parametrage/";
         readonly bool demo; bool busy; Thread work;
         readonly Panel[] pages = new Panel[4]; readonly FlatKey[] nav = new FlatKey[4];
@@ -188,7 +188,7 @@ namespace MeshLink
             Set(sState, ok ? (list.Count > 1 ? "Plusieurs ports possibles, choisissez celui de l'écran" : "Branché sur " + list[0]) : needDriver ? "Branché, mais il manque le pilote USB" : "Non branché", ok ? Look.Good : needDriver ? Look.Amber : Look.Soft);
             Set(gState, Lan.Is(g) ? "Reliée par Ethernet, adresse " + g : g != null ? "Branchée sur " + g : "Introuvable en USB et sur le réseau local", g != null ? Look.Good : Look.Soft);
             sInfo.Text = gInfo.Text = "";
-            if (demo) { sInfo.Text = "F0ABC, interface MeshLink 1.06"; gInfo.Text = "F0ABC, Meshtastic 2.6.11"; eCall.Box.Text = "F0ABC"; eShortS.Box.Text = "0ABC"; eShortG.Box.Text = "ABCG"; ePlace.Box.Text = "JN18eu"; }
+            if (demo) { sInfo.Text = "F0ABC, interface MeshLink 1.07"; gInfo.Text = "F0ABC, Meshtastic 2.6.11"; eCall.Box.Text = "F0ABC"; eShortS.Box.Text = "0ABC"; eShortG.Box.Text = "ABCG"; ePlace.Box.Text = "JN18eu"; }
             bDriver.Visible = needDriver; bInstall.Visible = !needDriver; bInstall.Text = !demo && Installer.ScreenLate ? "Mettre à jour l'interface de l'écran" : "Installer l'interface MeshLink"; bOpen.Enabled = Updater.HasPc; bInstall.Enabled = bRestore.Enabled = cBackup.Enabled = ok; bBeep.Enabled = plugged;
             bApply.Enabled = bCheck.Enabled = ok || g != null;
             if (g == null && !searched && !demo) Run("Recherche de la passerelle sur le réseau", () => Lan.Search() != null ? "Passerelle trouvée sur le réseau." : "Prêt."); // une fois : chaque recherche prend la place de l'application Meshtastic

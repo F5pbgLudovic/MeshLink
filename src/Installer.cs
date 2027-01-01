@@ -136,7 +136,7 @@ namespace MeshLink
                             if (l[0] == name) return l[1];
             throw new Exception("Firmware absent de cette version de MeshLink.");
         }
-        public const string FullBin = "MeshLink-ecran-1.06-complet.bin", UpdateBin = "MeshLink-ecran-1.06-mise-a-jour.bin", OtaBin = "MeshLink-ecran-1.06-ota.bin", FsBin = "MeshLink-ecran-1.06-fichiers.bin", BuzzerUf2 = "MeshLink-ecran-1.06-buzzer.uf2";
+        public const string FullBin = "MeshLink-ecran-1.07-complet.bin", UpdateBin = "MeshLink-ecran-1.07-mise-a-jour.bin", OtaBin = "MeshLink-ecran-1.07-ota.bin", FsBin = "MeshLink-ecran-1.07-fichiers.bin", BuzzerUf2 = "MeshLink-ecran-1.07-buzzer.uf2";
         /// <summary>L'écran a reçu une interface MeshLink différente de celle de cette version.</summary>
         public static bool ScreenLate { get { var h = Memo.Get("ecran"); try { return h != "" && h != ShaOf(UpdateBin); } catch (Exception) { return false; } } }
         string Fw(string n) { return Get(n, Release + n, ShaOf(n), n); }

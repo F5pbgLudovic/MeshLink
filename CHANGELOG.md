@@ -6,6 +6,25 @@ Une version comprend toujours MeshLink (Windows), MeshLink PC, l'application And
 
 La dernière version contient tout ce que les précédentes ont apporté : inutile de les installer. Le code source de chacune reste dans les [étiquettes du dépôt](https://github.com/F5pbgLudovic/MeshLink/tags). *The latest version includes everything below, so there is no need to install earlier ones; the source code of each version stays under the repository tags.*
 
+## 1.07 (2027-01-01)
+
+**À réinstaller sur l'écran** : branchez-le en USB, ouvrez MeshLink, puis « Mettre à jour l'interface de l'écran ».
+
+- Le bandeau du haut de l'horloge montre la plus forte rafale des 24 heures à venir et son heure, la température du lendemain matin, les indices solaires, puis le Wi-Fi avec les cinq premières lettres du nom du réseau.
+- L'identifiant Meshtastic passe au-dessus du S-mètre. L'heure du prochain réveil prend la place du mot « Locale ».
+- **Défilement des pages** : gardez le doigt une seconde sur l'horloge ou une page à glisser, puis choisissez 15 s, 30 s, 1, 2 ou 5 min. Les pages se suivent jusqu'au prochain appui. Sur l'ordinateur, le clic droit le propose aussi.
+- **Stations entendues en DMR et en C4FM**, nouvelle page à glisser : les dernières stations du pays choisi, la plus récente en haut, et en vert celles qui émettent. Elle lit le réseau BrandMeister en direct et le réflecteur YSF-France, seulement pendant qu'elle est affichée. Le pays et les modes se choisissent par la touche en haut à droite.
+- **Vent fort à la place de l'heure** : si des rafales d'au moins 110 km/h sont prévues dans les 24 heures, leur vitesse remplace l'heure pendant 10 secondes, sans bruit, toutes les cinq minutes. Un orage possible se montre de la même façon. Seuil, durée, répétition et avance se choisissent dans Réglages > Alertes > À la place de l'heure.
+- **Rafales plus justes** : la valeur affichée est celle du milieu de quatre modèles (Météo-France, ECMWF, DWD, Met Office), au lieu d'un seul, qui annonçait souvent trop fort.
+- **Bluetooth de la passerelle** : sur l'ordinateur et le téléphone, Réglages > Radio le montre, le coupe, ou le met en marche avec le mot de passe de votre choix. MeshLink refuse le code d'usine 123456, connu de tous.
+- **Bluetooth de l'écran** : même réglage, sur l'écran, avec son propre mot de passe. L'horloge et le Wi-Fi s'arrêtent tant qu'il est en marche, puis reviennent.
+- **Clavier avec accents, smileys et mots proposés** : gardez le doigt sur une lettre pour ses accents, touchez 🙂 pour choisir parmi 128 smileys, et touchez un mot proposé pour finir celui que vous commencez. Les smileys reçus s'affichent aussi, en couleurs.
+- **Dictée sur le téléphone** : la touche micro, à droite des phrases toutes prêtes, ouvre la dictée vocale d'Android. Le texte s'ajoute au message, à relire avant l'envoi.
+- **Confirmation avant l'envoi** : « envoyer » montre le message et son destinataire ; rien ne part sans un second appui sur « Envoyer ».
+- **Chaque liste garde sa place** : après un message, une station ou un réglage, vous retrouvez la liste où vous l'aviez laissée. La flèche de la page Écrire ramène à la page d'où vous veniez, plus toujours à l'horloge.
+
+*The top line of the clock now shows the strongest gust of the next 24 hours and its time, the temperature of the next morning, the solar indices, then the Wi-Fi with the first five letters of the network name. The Meshtastic name moves above the S-meter, and the time of the next alarm replaces the word « Locale ». New sliding page: **stations heard on DMR and C4FM**, the latest of the chosen country at the top, those on the air in green, read live from BrandMeister and from the YSF-France reflector while the page is displayed. New: automatic page change: hold your finger for one second on the clock or a sliding page and choose 15 s, 30 s, 1, 2 or 5 min; the pages follow one another until the next touch. On the PC, a right click offers it too. Also new: when gusts of 110 km/h or more are forecast within 24 hours, their speed silently replaces the time for 10 seconds, every five minutes; a possible thunderstorm is shown the same way, and everything can be set. Gusts are now the middle value of four forecast models instead of a single one, which was often too high. On the PC and the phone, Réglages > Radio now shows the gateway's Bluetooth, turns it off, or turns it on with a password of your choice; the factory code 123456 is refused. The screen has the same setting for its own Bluetooth. Every list now stays where you left it when you come back from a message, a station or a setting. The keyboard now has accents (hold a letter), 128 colour emoji and French word suggestions; emoji in incoming messages are displayed too. On the phone, a microphone key opens Android's voice typing. Every message must now be confirmed before it is sent. The screen must be updated over USB.*
+
 ## 1.06 (2026-12-30)
 
 **À réinstaller sur l'écran** : branchez-le en USB, ouvrez MeshLink, puis « Mettre à jour l'interface de l'écran ».

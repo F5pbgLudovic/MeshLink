@@ -108,7 +108,7 @@ static inline bool wxParse(int server, const char *s, double la, double lo, uint
 // Une case par heure, de 24 h avant a 95 h apres. gust, rain et kind valent pour l'heure qui commence a t0 + case x 3600
 enum { FC_MAX = 120 };
 struct FcHour { int8_t temp; uint8_t gust, rain, kind, dir; }; // °C ; km/h ; dixiemes de mm ; WX_ ; d'ou vient le vent, en seiziemes de tour. 255, ou -128 pour temp : inconnu
-struct Forecast { uint32_t t0; uint8_t n, model; FcHour h[FC_MAX]; };
+struct Forecast { uint32_t t0; uint8_t n, model; FcHour h[FC_MAX]; bool mix; }; // mix : rafales de plusieurs modeles
 
 static inline int fcModel(int server) { return server < WX_METNO ? server : 1; } // MET Norway et METAR n'annoncent pas les rafales : ECMWF
 static inline void fcUrl(int server, double la, double lo, char *o, size_t n) // au moins 330 octets
@@ -136,6 +136,7 @@ static inline bool fcParse(const char *s, int server, Forecast &f)
     f.t0 = strtoul(t + 8, nullptr, 10);
     if (f.t0 < 1700000000 || f.t0 % 3600) return false;
     f.model = fcModel(server);
+    f.mix = false;
     f.n = 0;
     uint8_t cape[FC_MAX + 1]; // par pas de 25 J/kg
     memset(cape, 0, sizeof(cape));
@@ -175,6 +176,54 @@ static inline bool fcParse(const char *s, int server, Forecast &f)
     return f.n > 24;
 }
 // Ce qui attend les antennes de l'heure now a la case end : premier episode de rafales d'au moins limit km/h, premier orage, rafale la plus forte. Cases, -1 : rien
+// Rafales : la valeur du milieu des quatre modeles, heure par heure. Un seul se trompe souvent : le 31 decembre 2026, pour Brest, 117 km/h d'apres Meteo-France, 97, 104 et 89 d'apres les autres
+static inline const char *gustModel(int m) { return m == 1 ? "ecmwf_ifs" : wxModel(m); } // ECMWF : grille de 9 km ; celle de 25 km change de 14 km/h d'une case a l'autre au bord de la mer
+static inline void fcGustUrl(double la, double lo, char *o, size_t n) // au moins 330 octets
+{
+    snprintf(o, n, "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&hourly=wind_gusts_10m&models=%s,%s,%s,%s&past_hours=24&forecast_hours=97&timeformat=unixtime&wind_speed_unit=kmh", la, lo, gustModel(0), gustModel(1), gustModel(2), gustModel(3));
+}
+static inline bool fcGusts(const char *s, Forecast &f) // faux : reponse inutilisable, les rafales du serveur choisi restent
+{
+    s = strstr(s, "\"hourly\":{");
+    const char *t = s ? strstr(s, "\"time\":[") : nullptr;
+    if (!t) return false;
+    const long shift = ((long)strtoul(t + 8, nullptr, 10) - (long)f.t0) / 3600; // l'heure a pu changer entre les deux demandes
+    if (shift < -3 || shift > 3) return false;
+    uint8_t v[4][FC_MAX];
+    memset(v, 255, sizeof(v));
+    int models = 0;
+    for (int m = 0; m < 4; m++) {
+        char k[60];
+        snprintf(k, sizeof(k), "\"wind_gusts_10m_%s\":[", gustModel(m));
+        const char *p = strstr(s, k);
+        if (!p) continue;
+        p = strchr(p, '[');
+        bool any = false;
+        for (int i = 0; i <= FC_MAX + 3 && p && *p != ']'; i++) {
+            char *e;
+            const float x = strtof(++p, &e);
+            const bool ok = e != p && x >= 0 && x < 1000;
+            p = strpbrk(e, ",]");
+            const int at = i - 1 + shift; // valeur de l'heure ecoulee
+            if (!ok || at < 0 || at >= FC_MAX) continue;
+            v[m][at] = x >= 254 ? 254 : (uint8_t)lroundf(x);
+            any = true;
+        }
+        models += any;
+    }
+    if (models < 2) return false;
+    for (int i = 0; i < f.n; i++) {
+        int a[4], n = 0;
+        for (int m = 0; m < 4; m++) {
+            if (v[m][i] == 255) continue;
+            int j = n++;
+            for (; j > 0 && a[j - 1] > v[m][i]; j--) a[j] = a[j - 1];
+            a[j] = v[m][i];
+        }
+        if (n > 1) f.h[i].gust = n & 1 ? a[n / 2] : (a[n / 2 - 1] + a[n / 2] + 1) / 2;
+    }
+    return f.mix = true;
+}
 struct FcWatch { int from, to, top, storm, stormTo, best; };
 static inline void fcWatch(const Forecast &f, uint32_t now, int limit, FcWatch &w, int end = FC_MAX)
 {

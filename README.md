@@ -1,4 +1,4 @@
-# MeshLink V1.06
+# MeshLink V1.07
 
 **Français** · [English](#english) · Aide : [français](AIDE.md), [English](HELP.md) · [Versions](CHANGELOG.md) · [Télécharger](https://github.com/F5pbgLudovic/MeshLink/releases/latest)
 
@@ -24,7 +24,7 @@ La suite, pas à pas, est dans **[l'aide](AIDE.md#2-première-installation)**, a
 
 ## L'écran
 
-- **Une horloge au repos**, et chaque message en grand à son arrivée, avec la station, la distance et le cap. Réponse au clavier français ou par des phrases toutes prêtes. En jaune, les messages pour vous ; en bleu, les vôtres.
+- **Une horloge au repos**, et chaque message en grand à son arrivée, avec la station, la distance et le cap. Réponse au clavier français, avec accents, smileys et mots proposés, à la voix sur le téléphone, ou par des phrases toutes prêtes. En jaune, les messages pour vous ; en bleu, les vôtres.
 - **Pour les radioamateurs** : S-mètre, locator, balises NCDXF, indices de propagation expliqués, état des bandes HF, tempêtes solaires et derniers DX.
 - **Deux réveils**, avec le buzzer de l'écran, dont une sonnerie en morse.
 - **La nuit**, l'affichage baisse, passe au rouge ou au bleu, ou s'éteint. Le bouton du dessus éteint tout d'un appui.
@@ -34,7 +34,7 @@ La suite, pas à pas, est dans **[l'aide](AIDE.md#2-première-installation)**, a
 
 ![Réveil et météo](docs/ecran-reveil.png)
 
-### Six pages à glisser après l'horloge
+### Sept pages à glisser après l'horloge
 
 - **Minuteur**, jusqu'à 24 heures.
 - **Météo des antennes** : vent, rafales, pluie et orage, heure par heure pendant quatre jours.
@@ -42,6 +42,9 @@ La suite, pas à pas, est dans **[l'aide](AIDE.md#2-première-installation)**, a
 - **Carte du jour et de la nuit**, avec la ligne grise et les derniers DX.
 - **Passages de l'ISS** : trajet dans le ciel, et fréquences corrigées de l'effet Doppler.
 - **Concours** en cours et à venir : bandes, modes et ce qu'il faut envoyer.
+- **Stations entendues en DMR et en C4FM** : les dernières du pays choisi, sur BrandMeister et sur le réflecteur YSF-France.
+
+Un appui long les fait défiler toutes seules, de 15 secondes à 5 minutes par page.
 
 ![Minuteur](docs/ecran-minuteur.png)
 
@@ -51,7 +54,9 @@ La suite, pas à pas, est dans **[l'aide](AIDE.md#2-première-installation)**, a
 
 ![ISS sur la carte, ISS dans le ciel et concours](docs/ecran-iss-concours.png)
 
-La météo, les indices, les DX et l'ISS demandent le Wi-Fi sur l'écran, ou Internet sur l'ordinateur et le téléphone. Les marées ne servent ni à naviguer, ni à préparer une sortie à pied : [leur précision](AIDE.md#marées).
+![Stations entendues et choix du pays](docs/ecran-stations.png)
+
+La météo, les indices, les DX, l'ISS et les stations entendues demandent le Wi-Fi sur l'écran, ou Internet sur l'ordinateur et le téléphone. Les marées ne servent ni à naviguer, ni à préparer une sortie à pied : [leur précision](AIDE.md#marées).
 
 ### Alerte de vent et d'orage
 
@@ -108,7 +113,7 @@ The programs are not signed by a paid authority: Windows may say it protected yo
 
 ### Features
 
-- **Screen**: clock when idle, incoming messages in full screen with distance and bearing, French keyboard and ready-made phrases, S-meter, locator, NCDXF beacons, propagation indices with explanations, HF band conditions, solar storms, DX spots, two alarms, night mode. The complete original Meshtastic interface stays available.
+- **Screen**: clock when idle, incoming messages in full screen with distance and bearing, French keyboard with accents, emoji and suggested words, dictation on the phone, ready-made phrases, S-meter, locator, NCDXF beacons, propagation indices with explanations, HF band conditions, solar storms, DX spots, two alarms, night mode. The complete original Meshtastic interface stays available.
 - **Six pages to swipe after the clock**: countdown timer, four days of weather for your antennas, fifteen days of tides for 2,200 ports (not for navigation), day and night map with the grey line and DX spots, ISS passes with Doppler-corrected frequencies, amateur radio contests running and coming up.
 - **Wind and thunderstorm alert**, 3 to 24 hours ahead. These are forecasts, not lightning detection: do not rely on them alone. [Settings and measured results](HELP.md#9-wind-and-thunderstorm-alert).
 - **MeshLink PC** (Windows) and **PhoneMeshLink** (Android) show the same interface. The phone connects straight to the gateway and never needs the PC.

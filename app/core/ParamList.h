@@ -131,9 +131,9 @@ static const Field LORA[] = {
     {.path = {15}, .kind = Not, .name = "Ventilateur de l'amplificateur"},
 };
 static const Field BLUE[] = {
-    {.path = {1}, .kind = Bool, .name = "Bluetooth"},
-    {.path = {2}, .kind = Pick, .name = "Association d'un téléphone", .choice = "Code affiché=0:Un code différent à chaque fois. Il faut un écran.|Code fixe=1|Sans code=2:Toute personne à proximité peut s'y relier."},
-    {.path = {3}, .kind = Num, .name = "Code fixe", .note = "Six chiffres.", .lo = 100000, .hi = 999999, .when = fixedPin},
+    {.path = {1}, .kind = Bool, .name = "Bluetooth", .note = "MeshLink ne s'en sert pas. Coupé, personne ne peut entrer dans l'appareil par là."},
+    {.path = {2}, .kind = Pick, .name = "Association d'un téléphone", .choice = "Code affiché=0:Un code différent à chaque fois. Il faut un écran.|Code fixe=1|Sans code=2:Toute personne à proximité peut s'y relier.", .risk = "Bluetooth sans code : toute personne à portée peut lire vos messages, écrire à votre place et changer les réglages.", .bad = 2},
+    {.path = {3}, .kind = Num, .name = "Mot de passe", .note = "Six chiffres, à taper sur le téléphone qui se relie.", .lo = 100000, .hi = 999999, .when = fixedPin},
 };
 static const Field SECURITY[] = {
     {.path = {1}, .kind = Show, .name = "Clé publique", .note = "Les autres s'en servent pour vous écrire en privé."},

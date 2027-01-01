@@ -17,12 +17,14 @@ Sous Windows, le compilateur échoue (« CreateProcess: No such file or director
 
 `marees.py` fabrique `radioface/rf_tides.c`, la table des ports de la page Marées, d'après une copie de la [Slackwater Tide Database](https://github.com/openwatersio/slackwater-database) ; `marees-noms.txt` corrige ou traduit les noms. Ils ne servent qu'à la refaire. Le calcul est dans `radioface/Tides.h`, sans dépendance.
 
+`clavier/` fabrique ce que propose le clavier, et ne sert qu'à le refaire, depuis ce dossier : `rendu.py` met en pages (`p0.html` à `p7.html`) les smileys de la police EmojiOne Color SVGinOT 1.3 installée sur le PC (fontTools), à photographier avec un navigateur, fond transparent, en `s0.png` à `s7.png` ; `paquet.py` les range dans `radioface/rf_smileys.c` et `app/core/fonts/smileys.bin` (numpy et Pillow), `mots.py` fabrique `radioface/rf_words.c` d'après `base.txt`, avec un dictionnaire Hunspell qui contrôle seulement l'orthographe.
+
 `simulateur.cpp` dessine toutes les vues de la façade dans des images, sur le PC et sans appareil. Il se compile avec LVGL 9.3.0 et les fichiers de `radioface/`.
 
 | Fichier publié | Adresse d'écriture |
 |---|---|
-| `MeshLink-ecran-1.06-complet.bin` | 0x0 |
-| `MeshLink-ecran-1.06-ota.bin` | 0x5D0000 |
-| `MeshLink-ecran-1.06-fichiers.bin` | 0x670000 |
-| `MeshLink-ecran-1.06-mise-a-jour.bin` (réglages conservés) | 0x10000 |
-| `MeshLink-ecran-1.06-buzzer.uf2` | second processeur, lecteur `RPI-RP2` |
+| `MeshLink-ecran-1.07-complet.bin` | 0x0 |
+| `MeshLink-ecran-1.07-ota.bin` | 0x5D0000 |
+| `MeshLink-ecran-1.07-fichiers.bin` | 0x670000 |
+| `MeshLink-ecran-1.07-mise-a-jour.bin` (réglages conservés) | 0x10000 |
+| `MeshLink-ecran-1.07-buzzer.uf2` | second processeur, lecteur `RPI-RP2` |

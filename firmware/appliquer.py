@@ -43,6 +43,8 @@ patch(S, [
         mlFace->sentStatus(msg.status != LogMessage::eFailed);
     }
 '''),
+    # Page d'attente du Bluetooth : dire comment en sortir
+    ('        lv_label_set_text(objects.meshtastic_url, _(">> Programming mode <<"));\n', '        lv_label_set_text(objects.meshtastic_url, "Bluetooth en marche.\\nPour revenir : gardez le doigt\\nsur le logo bleu."); // MeshLink\n        lv_obj_set_style_text_align(objects.meshtastic_url, LV_TEXT_ALIGN_CENTER, 0);\n'),
     ('    ILOG_DEBUG("action_on_boot_screen_displayed()");\n}\n}\n\n#endif', '    ILOG_DEBUG("action_on_boot_screen_displayed()");\n}\n}\n\n#include "../../radioface/FaceHost.inc" // MeshLink\n#endif'),
 ])
 dst = os.path.join(ui, 'source', 'radioface'); os.makedirs(dst, exist_ok=True)

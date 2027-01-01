@@ -1,6 +1,7 @@
 // MeshLink - (c) 2026 F5PBG - GPL v3
 #include "Draw.h"
 #include "Edge.h"
+#include "Smile.h"
 #include "lvgl.h"
 #include "src/core/lv_refr_private.h"
 #include "src/draw/lv_draw_label_private.h"
@@ -107,7 +108,7 @@ static void faceInit(Face &f, const lv_font_t *lv, const unsigned char *ttf, flo
     stbtt_InitFont(&f.f, ttf, 0);
     for (uint32_t c = 0x20; c < 0xF000; c++) { // numero de dessin dans la police LVGL -> caractere
         lv_font_glyph_dsc_t g;
-        if (lv_font_get_glyph_dsc(lv, &g, c, 0) && !g.is_placeholder) f.code[g.gid.index] = c;
+        if (lv_font_get_glyph_dsc(lv, &g, c, 0) && !g.is_placeholder && g.resolved_font == lv) f.code[g.gid.index] = c;
     }
 }
 static const Path &shape(Face &f, uint32_t code)
@@ -141,10 +142,32 @@ static int px(int v) { return (int)lroundf(v * S); }
 static Rect area(const lv_area_t &a) { return {px(a.x1), px(a.y1), px(a.x2 + 1), px(a.y2 + 1)}; }
 static uint32_t rgb(lv_color_t c) { return 0xff000000 | c.red << 16 | c.green << 8 | c.blue; }
 static Rect clipNow;
+static void smile(int i, const lv_area_t &a, int opa) // calcule une fois par taille
+{
+    static std::unordered_map<uint32_t, std::vector<uint8_t>> kept;
+    static float at;
+    if (at != S) { kept.clear(); at = S; }
+    const Rect r = area(a);
+    const int n = r.x1 - r.x0;
+    if (n < 1) return;
+    auto &p = kept[(uint32_t)i << 12 | n];
+    if (p.empty()) { p.resize((size_t)n * n * 4); rfSmileDraw(i, n, p.data()); }
+    for (int y = LV_MAX(r.y0, clipNow.y0); y < clipNow.y1 && y < r.y0 + n; y++) {
+        const uint8_t *q = &p[(size_t)(y - r.y0) * n * 4];
+        uint32_t *d = &canvas.px[(size_t)y * canvas.size];
+        for (int x = LV_MAX(r.x0, clipNow.x0); x < clipNow.x1 && x < r.x1; x++) {
+            const uint8_t *c = q + (x - r.x0) * 4;
+            const uint32_t v = c[3] * (opa + 1) / 255;
+            if (v) d[x] = mix(d[x], c[2] << 16 | c[1] << 8 | c[0], v > 256 ? 256 : v);
+        }
+    }
+    canvas.dirty = true;
+}
 static void letter(lv_draw_task_t *, lv_draw_glyph_dsc_t *d, lv_draw_fill_dsc_t *, const lv_area_t *)
 {
     if (!d || !d->g || !d->g->resolved_font) return;
     const lv_area_t &a = *d->letter_coords;
+    if (d->g->format == LV_FONT_GLYPH_FORMAT_IMAGE) { smile((int)d->g->gid.index, a, d->opa); return; }
     for (auto &f : faces) {
         if (f.lv != d->g->resolved_font) continue;
         auto it = f.code.find(d->g->gid.index);

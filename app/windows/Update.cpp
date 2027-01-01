@@ -21,7 +21,7 @@ int updateReady(void) { return ready; }
 void updateNow(void) { asked = true; }
 void updateServer(const std::wstring &u) { if (!u.compare(0, 17, L"http://127.0.0.1:")) server = u; }
 
-int webRead(const std::wstring &u, const std::function<bool(const char *, size_t)> &take)
+int webRead(const std::wstring &u, const std::function<bool(const char *, size_t)> &take, const std::string *body)
 {
     static HINTERNET s = WinHttpOpen(L"MeshLink/" VERSION, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, nullptr, nullptr, 0);
     URL_COMPONENTS c = {sizeof(c)};
@@ -31,9 +31,10 @@ int webRead(const std::wstring &u, const std::function<bool(const char *, size_t
     const bool safe = c.nScheme == INTERNET_SCHEME_HTTPS;
     if (!safe && (server.empty() || wcscmp(h, L"127.0.0.1"))) return 0;
     WinHttpSetTimeouts(s, 10000, 10000, 10000, 20000);
-    HINTERNET k = WinHttpConnect(s, h, c.nPort, 0), r = k ? WinHttpOpenRequest(k, L"GET", c.lpszUrlPath, nullptr, nullptr, nullptr, safe ? WINHTTP_FLAG_SECURE : 0) : nullptr;
-    DWORD code = 0, n = sizeof(code);
-    if (!r || !WinHttpSendRequest(r, nullptr, 0, nullptr, 0, 0, 0) || !WinHttpReceiveResponse(r, nullptr) || !WinHttpQueryHeaders(r, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, nullptr, &code, &n, nullptr)) code = 0;
+    HINTERNET k = WinHttpConnect(s, h, c.nPort, 0), r = k ? WinHttpOpenRequest(k, body ? L"POST" : L"GET", c.lpszUrlPath, nullptr, nullptr, nullptr, safe ? WINHTTP_FLAG_SECURE : 0) : nullptr;
+    DWORD code = 0, n = sizeof(code), zip = WINHTTP_DECOMPRESSION_FLAG_GZIP; // surtout pas deflate : Windows ne lit pas celui d'open-meteo.com
+    if (r) WinHttpSetOption(r, WINHTTP_OPTION_DECOMPRESSION, &zip, sizeof(zip)); // refuse par un ancien Windows : sans compression
+    if (!r || !WinHttpSendRequest(r, body ? L"Content-Type: text/plain;charset=UTF-8" : nullptr, (DWORD)-1 * !!body, body ? (void *)body->data() : nullptr, body ? (DWORD)body->size() : 0, body ? (DWORD)body->size() : 0, 0) || !WinHttpReceiveResponse(r, nullptr) || !WinHttpQueryHeaders(r, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, nullptr, &code, &n, nullptr)) code = 0;
     char b[16384];
     while (code == 200) {
         if (!WinHttpReadData(r, b, sizeof(b), &n)) code = 0;

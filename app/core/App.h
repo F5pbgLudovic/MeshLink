@@ -4,12 +4,13 @@
 #include "Mesh.h"
 #include "RadioFace.h"
 #include <string>
-#define VERSION "1.06"
+#define VERSION "1.07"
 
 // Ce que chaque systeme fournit
 struct Platform {
     std::string dir;                                                         // dossier des reglages, avec le separateur final
     virtual bool get(const std::string &url, std::string &out) = 0;          // lecture HTTPS, depuis une tache de fond
+    virtual bool post(const std::string &url, const std::string &body, std::string &out) = 0; // envoi, meme reponse ; les connexions restent ouvertes d'une demande a l'autre
     virtual void notify(const std::string &title, const std::string &text) = 0;
     virtual void sound(bool on) = 0;                                         // ouvre ou ferme la sortie audio, alimentee par toneFill
     virtual bool option(int i, RadioFace::Host::Option &o) = 0;
@@ -18,6 +19,7 @@ struct Platform {
     virtual void copy(const std::string &s, bool secret) = 0;                // presse-papiers ; secret : hors de l'historique et des autres appareils
     virtual void paste(void) = 0;                                            // son texte revient par face->typed
     virtual bool locate(int) { return false; }                               // position du telephone, voir RadioFace::Host ; elle revient par face->here
+    virtual bool dictate(bool) { return false; }                             // dictee vocale du telephone ; le texte revient par face->spoken
     virtual const char *icon(void) = 0;                                      // dessin de la touche Appli, police ml_icons_28
     virtual ~Platform() {}
 };

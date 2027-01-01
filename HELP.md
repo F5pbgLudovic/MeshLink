@@ -1,4 +1,4 @@
-# MeshLink 1.06: help
+# MeshLink 1.07: help
 
 *[Français](AIDE.md) · [Overview](README.md#english) · [Versions](CHANGELOG.md) · [Download](https://github.com/F5pbgLudovic/MeshLink/releases/latest)*
 
@@ -84,11 +84,21 @@ The screen can now leave the PC: it only needs a USB power supply, within radio 
 |---|---|
 | the time | the alarms |
 | the weather symbol | the forecast |
-| the solar indices, top centre | their explanation |
+| the wind or the morning temperature, top left | the forecast |
+| the solar indices, at the top | their explanation |
 | the time left on a timer | the timer |
 | « Messages », « Écrire » (write), « Stations », « Radio », « Réglages » (settings) | these pages |
 
-At the top right, the screen shows the Wi-Fi name and level; the symbol is crossed out when not connected. On the PC and the phone, a green light means the device is connected, a red one that it is not.
+The top line shows, from left to right:
+
+- **wind**: the strongest gust expected in the next 24 hours, and its time. Orange close to your alert threshold, red above it;
+- **morning**: the lowest temperature between 6 and 9 a.m. the next day; before 6 a.m., that of the same day;
+- **solar indices**;
+- **Wi-Fi**: the first five letters of the network name, then its level. The symbol is crossed out when not connected.
+
+A dash replaces the wind and the temperature until the forecast arrives. On the PC and the phone, a green light means the device is connected, a red one that it is not. In front of it, « LAN »: connected straight to the gateway; « Tél. »: through the phone; « USB »: to the screen; « Att. »: waiting for its turn.
+
+Your Meshtastic name, the long name of the device, is above the S-meter. A bell and the time of the next alarm replace the word « Locale » when it is due within 24 hours.
 
 Colours of the indices: green when quiet, orange for a class C flare or a Kp of 4, yellow for class M or a Kp of 5 and 6, red for class X or a Kp of 7 and above.
 
@@ -98,8 +108,17 @@ Colours of the indices: green when quiet, orange for a class C flare or a Kp of 
 - **Yellow**: a message for you, private or quoting your callsign. **Blue**: a message you sent.
 - **Write to everyone**: « Écrire ». Each touch of the top button moves to the next channel.
 - **Write privately**: open « Stations » and touch the station.
-- Four ready-made phrases are added with one touch. To change one, type your text, then hold your finger on the phrase to replace.
+- **Accents**: hold your finger on a letter, then touch the accent you want. These letters carry a small reminder in their corner. The « éèà » key shows them all.
+- **Emoji**: the 🙂 key opens four pages of 32 pictures; « ‹ » and « › » move between them, « abc » returns to the letters. An emoji takes the room of four letters or more in the length of a message.
+- **Suggested words**: from the first letters, up to four French words appear above the keyboard. Touch one to complete yours. The names of the stations heard are suggested too. Nothing is sent or remembered: the word list is in the device.
+- **Dictate, on the phone**: touch the microphone, to the right of the phrases, and speak. The text is added to the message; check it before sending. The phone's own voice typing does the listening, usually Google's, under its own terms: MeshLink has no access to the microphone and only receives the text. While you type a word, the suggested words take the place of the microphone; it returns after a space.
+- **Confirm before sending**: « envoyer » (send) shows the message and its recipient. « Envoyer » sends it, « Annuler » (cancel) returns to it for correction. On the computer, the Enter key asks, then confirms; Esc cancels.
+- Four ready-made phrases are added with one touch. They make way for the suggested words while you type and return after a space. To change one, type your text, end it with a space, then hold your finger on the phrase to replace.
+
+![Suggested words, accents and emoji](docs/ecran-clavier.png)
+
 - The last 30 messages are kept.
+- After reading a message, the list stays where you left it. All lists do the same; they start from the top again once you have gone back to the clock or to another page.
 
 ### Stations
 
@@ -126,9 +145,15 @@ It stays complete: « Réglages » > « Meshtastic ». A tab on the right return
 
 Swipe **right** for the next page, **left** to go back:
 
-**Clock › Timer › Weather › Tides › Map › ISS › Contests**
+**Clock › Timer › Weather › Tides › Map › ISS › Contests › DMR and C4FM**
 
-From the clock, swiping left goes straight to the contests. The arrow at the top left returns to the clock, and so do three minutes without touching the screen. Each page can be hidden in « Réglages » > « Horloge ».
+From the clock, swiping left goes straight to the stations heard on DMR and C4FM. The arrow at the top left returns to the clock, and so do three minutes without touching the screen. Each page can be hidden in « Réglages » > « Horloge ».
+
+### Automatic page change
+
+Hold your finger for one second on the clock or on a sliding page, then choose **15 s, 30 s, 1 min, 2 min or 5 min**. The pages then follow one another by themselves until you next touch the screen; that touch stops them and opens nothing. The Timer page is skipped: a running timer shows on the clock. On the PC, a right click offers the same choices.
+
+A message, a ring or an alert comes first, then the pages go on. At night, the night display takes over until the morning, unless you start the page change during the night.
 
 ### Timer
 
@@ -168,6 +193,17 @@ From the clock, swiping left goes straight to the contests. The arrow at the top
 - **Contests**: those running now and coming up. Touch a line for the dates, bands, modes and what to send. Major contests are in colour, weekly events in grey. The button at the top right chooses modes, bands and local time or UTC.
 - Contest dates are worked out from each organiser's rules, without the Internet: check with the organiser before taking part.
 
+### Stations heard on DMR and C4FM
+
+![Stations heard and choice of country](docs/ecran-stations.png)
+
+- The latest stations of a country, **most recent at the top**: time, callsign, first name or radio, group (TG on DMR, DG-ID on C4FM) and mode. Green means on the air now (« en cours »). Scroll the list to go back in time: it holds 500 stations, until the device is switched off.
+- The button at the top right chooses **the country** (France at first, 13 countries or « Tous », all) and the modes. French overseas territories count as France.
+- **DMR**: the BrandMeister network, live. The list starts filling when you open the page.
+- **C4FM**: the YSF-France reflector, read again every 30 seconds. Foreign stations only appear if they use this reflector.
+- These are stations passing through these networks, not those your antenna receives. D-STAR is not available.
+- The Internet is needed. Data is read only while the page is displayed, and for two minutes afterwards. On the phone, allow about 8 MB per hour.
+
 ## 5. Screen settings
 
 Five menus at the bottom of the « Réglages » page. The starting value is in bold.
@@ -182,6 +218,7 @@ Five menus at the bottom of the « Réglages » page. The starting value is in b
 | « Chiffres » (digits) | **Modern**, 7 segments |
 | « Sous l'heure » (below the time) | **Date**, Sun, Last message |
 | « Pages, en glissant le doigt » (sliding pages) | Timer, Weather, Map, ISS, Contests, Tides: **all** |
+| « Stations entendues » (stations heard) | **« DMR et C4FM »**, page shown or hidden |
 | « Retour à l'horloge » (back to the clock) | **After 3 min**, Never |
 
 **« Style »**
@@ -204,6 +241,7 @@ Five menus at the bottom of the « Réglages » page. The starting value is in b
 | « À l'arrivée » (on arrival) | **Sound and light**, Nothing, Sound, Light |
 | « Passages de l'ISS » | **No alert**, or 2, 5, 10, 15 minutes ahead |
 | « Vent et orage » | see [the alert](#9-wind-and-thunderstorm-alert) |
+| « À la place de l'heure » (instead of the time) | see [wind instead of the time](#wind-instead-of-the-time) |
 
 **« Nuit » (night)**
 
@@ -238,9 +276,10 @@ The GPS is a 9600 baud receiver plugged into the screen's Grove I2C port. Leave 
 |---|---|
 | ← and → | previous or next page (with the mouse: drag with the button held) |
 | the keyboard, Enter, Ctrl + V | write, send, paste |
+| Tab, on the « Écrire » page | take the first suggested word |
 | Esc | go back |
 | F11 | full screen |
-| right click | menu: always on top, log, quit |
+| right click | menu: always on top, automatic page change, log, quit |
 
 A sixth menu, « Appli », holds what is specific to the PC:
 
@@ -287,6 +326,23 @@ On the PC and the phone, « Réglages » > « Meshtastic » sets the whole gatew
 - A warning comes before anything that can cut the link or isolate the station.
 - The list of settings is checked for Meshtastic 2.6.11 and 2.7.26.
 
+### Gateway Bluetooth
+
+On the PC and the phone, « Réglages » > « Radio » > « Bluetooth » shows whether it is on (« En marche ») or off (« Coupé »). The key opens its settings: on or off, and a six-digit password. « Voir et enregistrer » (review and save) sends them to the gateway, which restarts.
+
+- MeshLink does not use Bluetooth. Unless you use the Meshtastic app over Bluetooth, turn it off: with the factory code 123456, anyone in range can read your messages, write in your name and change the settings.
+- When you turn it back on, MeshLink asks for a password other than 123456. A phone that was already paired may have to be paired again.
+
+### Screen Bluetooth
+
+![Screen Bluetooth](docs/ecran-bluetooth.png)
+
+On the screen, « Réglages » > « Radio » > « Bluetooth » sets the Bluetooth of the screen itself, not of the gateway. It is off at first, and is only useful to set up the screen with the Meshtastic app of a phone.
+
+1. Touch « En marche » (on), type a six-digit password, then « Enregistrer et redémarrer » (save and restart).
+2. The screen restarts and shows the password. The clock and the Wi-Fi are stopped meanwhile: Meshtastic cannot do both at once.
+3. To come back, keep your finger on the blue logo. The screen restarts, then once more to turn the Wi-Fi back on.
+
 The screen keeps its own settings, in its original Meshtastic interface.
 
 ## 9. Wind and thunderstorm alert
@@ -303,7 +359,7 @@ The screen keeps its own settings, in its original Meshtastic interface.
 
 The alert stays on screen until you touch « Vu » (seen), with three reminders ten minutes apart. On the PC and the phone it is off at first, so as not to ring together with the screen; it only works while MeshLink PC is open, or while the phone app is on screen or set to stay connected.
 
-**These are forecasts, renewed every hour, not lightning detection.** Gusts come straight from the chosen model. Thunderstorms are judged from the rain and the energy of the air, because models rarely announce them directly. Here is what it would have given in 2025 and 2026, compared with reports from French airfields, using forecasts a few hours ahead:
+**These are forecasts, renewed every hour, not lightning detection.** The gust shown is the middle value of four models: Météo-France, ECMWF, DWD and Met Office. If that request fails, the chosen server's own value is used. It is the strongest gust of the hour, not the average wind. Thunderstorms are judged from the rain and the energy of the air, because models rarely announce them directly. Here is what each model alone would have given in 2025 and 2026, compared with reports from French airfields, using forecasts a few hours ahead:
 
 | Chosen server | Gusts of 80 km/h, September to May (19 days, 4 airfields) | Thunderstorms, June to August (186 days, 8 airfields) | Thunderstorms, October to March (20 days, 4 airfields) |
 |---|---|---|---|
@@ -313,6 +369,22 @@ The alert stays on screen until you touch « Vu » (seen), with three reminders 
 | Met Office | 11 days announced, 12 false alerts | 65 out of 100 | 2 |
 
 For wind, most false alerts were within 10 km/h of the limit. For thunderstorms, a little more than one alert out of two was right in summer; in winter they are rare and badly forecast, with two or three false alerts per season. A day or more ahead, all these forecasts are less reliable. **Do not rely on this alert alone to protect your equipment.**
+
+### Wind instead of the time
+
+When gusts of 110 km/h or more are forecast within 24 hours, their speed replaces the time for 10 seconds, without any sound, then the time comes back. This repeats every five minutes as long as such wind is forecast. A possible thunderstorm is shown the same way, right after the wind if both are expected.
+
+Everything is set in « Réglages » > « Alertes » > « À la place de l'heure », or with the « Horloge » key of the « Vent et orage » page:
+
+| Setting | Choices |
+|---|---|
+| « Montrer les rafales d'au moins » (show gusts of at least) | No, 70, 80, 90, 100, **110**, 120 or 130 km/h |
+| « Montrer un orage possible » (show a possible thunderstorm) | **Yes**, No |
+| « Pendant » (for) | 5, **10**, 20, 30 seconds or 1 minute |
+| « Toutes les » (every) | 1, **5**, 15, 30 minutes or 1 hour |
+| « Combien de temps avant » (how long ahead) | Now, 3, 6, 12 or **24** hours |
+
+« Essayer » (try) shows the result, then returns to the settings; « (exemple) » appears if nothing is forecast. At night, the alert keeps the night colour and brightness; it does not appear if the screen is off. It also works on the PC and the phone, each with its own settings. It is separate from the alert that rings: you can use either one alone.
 
 ## 10. Updates
 
@@ -339,6 +411,7 @@ To look right away: « Réglages » > « Appli » > « Mises à jour » > « Che
 | « Heure en attente du réseau » (waiting for the time) | the screen waits for two stations to give the same time. With Wi-Fi it gets the time from the Internet |
 | Wi-Fi symbol crossed out | check the name and password; the screen only knows 2.4 GHz Wi-Fi |
 | No weather, DX or indices | the screen needs Wi-Fi, the PC and the phone need the Internet. A server that does not answer is asked again by itself |
+| « sans réponse » on the DMR and C4FM page (no answer) | the site is not answering; MeshLink asks again by itself. If nothing else is shown, no station of that country has transmitted yet |
 | « Position inconnue » on the Tides page (position unknown) | the device has not given its position yet: choose a port with the « Lieu » (place) button |
 | « Position du téléphone inconnue » (phone position unknown) | turn on the phone's location and allow it for MeshLink in the Android settings. An approximate position is enough |
 | « dernière position connue » on the Tides page (last known position) | the position is no longer allowed, or location is turned off. Touch the place, then « Position du téléphone ». Answer « While using the app » so that you do not have to do it again |
@@ -357,6 +430,7 @@ To look right away: « Réglages » > « Appli » > « Mises à jour » > « Che
 - **Position**: it is broadcast on the network and may appear on public maps. Enter a locator or your town centre. The screen always transmits the centre of a square. A gateway that takes its position from a GPS or from the app transmits the exact or approximate point, depending on the precision set for each channel (13 bits, about 3 km, with MeshLink's settings).
 - **Weather**: the position, rounded to about 1 km, is sent to the chosen server and to Open-Meteo for the forecasts. To send nothing: turn the weather off in « Réglages » > « Radio », hide the weather page in « Réglages » > « Horloge » and set both alerts to « Non ».
 - **Tides**: they are worked out in the device. If you search for a town, only the name you typed is sent, to Open-Meteo. The phone only asks for its position if you choose « Position du téléphone »: it is approximate, stays in the phone and is never transmitted.
+- **DMR and C4FM**: the page reads public information from brandmeister.network and ysf-france.fr. Nothing about you or your station is sent. When hidden, it asks for nothing.
 - **ISS**: passes are worked out in the device. The orbit comes from CelesTrak or AMSAT, which do not receive your position.
 - **Passwords**: they go straight to the device. MeshLink does not display them, nor write them to the disk or to its log.
 - **Updates**: the programs ask GitHub, unless set to manual, and send nothing about you or your station. On the PC, driver, tools and updates are only installed after their digest has been checked. On the phone, MeshLink installs nothing by itself.

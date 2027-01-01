@@ -15,7 +15,7 @@
 #include <unistd.h>
 static JavaVM *vm;
 static jclass core;
-static jmethodID mGet, mNotify, mSound, mChanged, mSend, mOpen, mSearch, mCopy, mPaste, mLocate;
+static jmethodID mGet, mPost, mNotify, mSound, mChanged, mSend, mOpen, mSearch, mCopy, mPaste, mLocate, mDictate;
 static std::mutex gate; // le coeur et la surface : une tache a la fois
 static std::condition_variable wake;
 static ANativeWindow *window;
@@ -52,12 +52,15 @@ static bool warns(void) { return face && face->current() == RadioFace::Warn; } /
 
 struct Android : Platform {
     bool playing = false, loud = false;
-    bool get(const std::string &url, std::string &out) override
+    bool get(const std::string &url, std::string &out) override { return read(url, nullptr, out); }
+    bool post(const std::string &url, const std::string &body, std::string &out) override { return read(url, &body, out); }
+    bool read(const std::string &url, const std::string *body, std::string &out)
     {
         JNIEnv *e = env();
-        jstring u = text(e, url);
-        jbyteArray b = (jbyteArray)e->CallStaticObjectMethod(core, mGet, u);
+        jstring u = text(e, url), x = body ? text(e, *body) : nullptr;
+        jbyteArray b = (jbyteArray)(body ? e->CallStaticObjectMethod(core, mPost, u, x) : e->CallStaticObjectMethod(core, mGet, u));
         clear(e);
+        if (x) e->DeleteLocalRef(x);
         e->DeleteLocalRef(u);
         out.clear();
         if (!b) return false;
@@ -100,6 +103,14 @@ struct Android : Platform {
         JNIEnv *e = env();
         e->CallStaticVoidMethod(core, mPaste);
         clear(e);
+    }
+    bool dictate(bool go) override // le texte arrive ensuite par spoken
+    {
+        if (!go) return true;
+        JNIEnv *e = env();
+        e->CallStaticVoidMethod(core, mDictate);
+        clear(e);
+        return true;
     }
     bool locate(int k) override // la position arrive ensuite par here
     {
@@ -179,6 +190,7 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *v, void *)
     JNIEnv *e = env();
     core = (jclass)e->NewGlobalRef(e->FindClass("fr/f5pbg/meshlink/Core"));
     mGet = e->GetStaticMethodID(core, "get", "(Ljava/lang/String;)[B");
+    mPost = e->GetStaticMethodID(core, "post", "(Ljava/lang/String;Ljava/lang/String;)[B");
     mNotify = e->GetStaticMethodID(core, "notify", "(Ljava/lang/String;Ljava/lang/String;)V");
     mSound = e->GetStaticMethodID(core, "sound", "(ZZ)V");
     mChanged = e->GetStaticMethodID(core, "changed", "()V");
@@ -188,6 +200,7 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *v, void *)
     mCopy = e->GetStaticMethodID(core, "copy", "(Ljava/lang/String;Z)V");
     mPaste = e->GetStaticMethodID(core, "askPaste", "()V");
     mLocate = e->GetStaticMethodID(core, "locate", "(Z)V");
+    mDictate = e->GetStaticMethodID(core, "dictate", "()V");
     return JNI_VERSION_1_6;
 }
 JAVA(void, init)(JNIEnv *e, jclass, jstring d)
@@ -255,7 +268,7 @@ JAVA(jlong, next)(JNIEnv *, jclass) { std::lock_guard<std::mutex> l(gate); retur
 JAVA(jint, state)(JNIEnv *, jclass)
 {
     std::lock_guard<std::mutex> l(gate);
-    return ringing() | (face->snoozed() ? 2 : 0) | (prefs.stay ? 4 : 0) | (prefs.lit ? 8 : 0) | (mesh.state == Mesh::Connected ? 16 : 0) | (prefs.manual ? 32 : 0) | (mesh.hold || paramsState() == 2 ? 64 : 0) | (paramsState() == 1 ? 128 : 0) | (ringing() && face->timerRings() ? 256 : 0) | (face->current() == RadioFace::Home ? 512 : 0);
+    return ringing() | (face->snoozed() ? 2 : 0) | (prefs.stay ? 4 : 0) | (prefs.lit || face->rolling() >= 0 ? 8 : 0) | (mesh.state == Mesh::Connected ? 16 : 0) | (prefs.manual ? 32 : 0) | (mesh.hold || paramsState() == 2 ? 64 : 0) | (paramsState() == 1 ? 128 : 0) | (ringing() && face->timerRings() ? 256 : 0) | (face->current() == RadioFace::Home ? 512 : 0);
 }
 JAVA(void, fill)(JNIEnv *e, jclass, jshortArray a)
 {
@@ -304,6 +317,14 @@ JAVA(void, pasted)(JNIEnv *e, jclass, jstring s)
     for (auto &c : t) if ((uint8_t)c < 32) c = ' ';
     std::lock_guard<std::mutex> l(gate);
     if (face && (!t.empty() || face->current() == RadioFace::Device)) face->typed(t.c_str());
+}
+JAVA(jboolean, spoken)(JNIEnv *e, jclass, jstring s) // faux : trop long
+{
+    std::string t = utf8(e, s);
+    while (!t.empty() && (uint8_t)t.back() <= 32) t.pop_back();
+    for (auto &c : t) if ((uint8_t)c < 32) c = ' ';
+    std::lock_guard<std::mutex> l(gate);
+    return !face || face->spoken(t.c_str());
 }
 JAVA(void, here)(JNIEnv *e, jclass, jdouble la, jdouble lo, jstring why)
 {

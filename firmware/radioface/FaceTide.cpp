@@ -178,6 +178,7 @@ void RadioFace::bTides(void)
     lv_label_set_long_mode(w, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(w, 452);
     tideTexts(true);
+    keep(mover);
 }
 void RadioFace::tideTexts(bool all) // chaque minute, ou au choix d'un jour : seuls les textes et la courbe changent
 {
@@ -360,6 +361,7 @@ void RadioFace::bShores(void)
     lv_obj_t *t = text(mover, 4, r * 59 + 4, 0, F18, C(SOFT), "Marées calculées d'après les relevés de chaque port, base Slackwater (TICON-4, NOAA, JMA, JHOD, LINZ, Kartverket, DMI). Dans un golfe ou un estuaire, l'eau arrive plus tard qu'au port le plus proche.", LV_TEXT_ALIGN_LEFT);
     lv_label_set_long_mode(t, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(t, 446);
+    keep(mover);
     key(scr, 12, 402 + EXT, 456, 62, "Autre lieu", A_VIEW + Search, F25, true);
 }
 
@@ -436,6 +438,7 @@ void RadioFace::searchPick(int i)
     if (townMode == S_PORTS && i < founds) coastAdd(tdName(found[i]), rf_td_ports[found[i]].la, rf_td_ports[found[i]].lo);
     else if (townMode == S_TOWNS && i < townN) coastAdd(town[i].name, town[i].la, town[i].lo);
     else return;
+    tdDay = kept[Tides] = 0;
     show(Tides);
 }
 void RadioFace::towns(const char *asked, const Town *t, int n) // reponse a fetchTown ; n < 0 : pas de reponse
@@ -495,6 +498,7 @@ void RadioFace::tideAct(int c)
         co.pick = c;
         coastSave();
         if (c == PHONE) { hereWhy[0] = 0; host->locate(2); }
+        tdDay = kept[Tides] = 0;
         show(Tides);
         return;
     }

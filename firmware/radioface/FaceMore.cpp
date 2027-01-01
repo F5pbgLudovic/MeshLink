@@ -235,6 +235,7 @@ void RadioFace::bIss(void)
     dots(scr, 466 + EXT);
     issMin = 0;
     issTexts(true);
+    keep(mover);
 }
 void RadioFace::issTexts(bool all) // chaque seconde : seuls les textes changent
 {
@@ -495,6 +496,7 @@ void RadioFace::bContests(void)
     dots(scr, 466 + EXT);
     ctMin = 0;
     ctTexts(true);
+    keep(mover);
 }
 static void modeText(int m, char *o)
 {
@@ -618,6 +620,7 @@ void RadioFace::moreAct(int c)
         if (l == 1 && ex.bands != 1 << i) ex.bands ^= 1 << i;
         if (l == 2) ex.weekly = !i;
         if (l == 3) ex.utc = i & 1;
+        else kept[Contests] = 0; // une autre liste
     } else if (c >= A_CT) {
         c -= A_CT;
         if (view != Contests || c >= cts) return;
@@ -629,6 +632,7 @@ void RadioFace::moreAct(int c)
         if (l == 0) { ex.warn = i % 5; ex.told = 0; }
         if (l == 1) ex.high = i % 5;
         if (l == 2) ex.eye = i & 1;
+        if (l == 1 || l == 2) kept[Iss] = 0; // une autre liste
         if (l == 3) { ex.quiet = i & 1; if (!i) { chirps = 4; chirpAt = lv_tick_get(); } } // le faire entendre
         if (l == 4) ex.night = i & 1;
     } else {

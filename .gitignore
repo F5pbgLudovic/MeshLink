@@ -2,6 +2,7 @@ _build/
 dist/
 *.zip
 *.bin
+!app/core/fonts/smileys.bin
 REPRISE.md
 *.uf2
 .pio/

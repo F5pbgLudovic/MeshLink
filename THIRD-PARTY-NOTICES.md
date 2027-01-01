@@ -13,6 +13,7 @@
 | [Barlow](https://github.com/jpt/barlow) | caractères de l'écran | SIL OFL 1.1, `firmware/radioface/Barlow-OFL.txt` |
 | [stb_truetype](https://github.com/nothings/stb) | tracé des caractères dans les applications | MIT ou domaine public |
 | [Lucide](https://lucide.dev) 0.460 | icônes de l'écran | ISC, `firmware/radioface/Lucide-LICENSE.txt` |
+| [EmojiOne](https://github.com/adobe-fonts/emojione-color) 2, © Ranks.com Inc., d'après la police [EmojiOne Color SVGinOT](https://github.com/eosrei/emojione-color-font) 1.3 de Brad Erickson | dessins des smileys, modifiés par MeshLink : réduits en images de 40 et 80 points, les plus sombres éclaircis | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [Natural Earth](https://www.naturalearthdata.com) 1:50m | côtes, lacs et villes de la carte | domaine public |
 | [esptool](https://github.com/espressif/esptool) 5.7.0 | écriture de l'écran, téléchargé à la première utilisation | GPL-2.0 ou ultérieure |
 | Pilote CH340 de WCH | liaison USB de l'écran, téléchargé du catalogue Microsoft si besoin | propriétaire, non redistribué |

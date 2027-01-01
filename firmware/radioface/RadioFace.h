@@ -4,11 +4,12 @@
 #include "Orbit.h"
 #include "RadioData.h"
 #include "Tides.h"
+#include "Voice.h"
 #include "Weather.h"
 #include "lvgl.h"
 #include <stdint.h>
 
-#define FACE_VERSION "1.06" // interface de l'ecran ; aussi dans le nom des fichiers publies (src/Installer.cs)
+#define FACE_VERSION "1.07" // interface de l'ecran ; aussi dans le nom des fichiers publies (src/Installer.cs)
 
 class RadioFace
 {
@@ -32,11 +33,15 @@ class RadioFace
         virtual void fetchForecast(int, double, double) {} // serveur, latitude, longitude : quatre jours, heure par heure
         virtual bool fetchIss(void) { return false; } // elements d'orbite de la station spatiale ; faux : la demande precedente est encore en route
         virtual bool fetchTown(const char *) { return false; } // cherche une ville par Internet ; la reponse arrive par towns()
+        virtual void voice(int, int) {} // modes (VO_DMR, VO_C4FM) et pays a ecouter ; 0 : arreter. Appele chaque seconde ; les stations arrivent par heard(), l'etat par voiceState()
         virtual bool locate(int) { return false; } // telephone seulement. 0 : sait-il donner sa position ? 1 : la redonner si c'est deja permis ; 2 : la demander. Elle arrive par here()
+        virtual bool dictate(bool) { return false; } // telephone seulement : sait-il ecrire ce qu'on lui dit ? vrai : ouvrir sa dictee ; le texte arrive par spoken()
         virtual bool load(const char *name, void *p, size_t n) = 0;
         virtual void save(const char *name, const void *p, size_t n) = 0;
         virtual void beep(uint32_t ms, uint16_t hz, uint8_t duty) = 0; // buzzer, ms = 0 : silence
         virtual void gpsSearch(void) = 0;        // demande au second processeur de chercher un GPS
+        virtual uint32_t bluePin(void) { return 0; }  // l'ecran seulement : code Bluetooth
+        virtual void setBlue(bool, uint32_t) {}  // idem : enregistre et redemarre
         virtual void askPosition(uint32_t node) = 0; // demande sa position a une station
         virtual int button(void) = 0;            // appuis brefs sur le bouton du dessus depuis le dernier appel
         virtual void note(const char *s) = 0;    // journal de diagnostic
@@ -51,13 +56,14 @@ class RadioFace
         // Reglages de Meshtastic dans ces applications (app/core/Params.cpp) ; l'ecran a les siens
         virtual void page(void) {}
         virtual void press(int) {}
+        virtual int blue(void) { return -1; } // Bluetooth de l'appareil relie, ou celui de l'ecran : 0 coupe, 1 en marche, -1 pas encore lu
         virtual void write(const char *) {} // clavier du PC
         virtual bool keep(void) { return false; } // reglage en cours : ne pas revenir a l'horloge
         virtual const lv_font_t *icon(const char **s) { *s = ""; return LV_FONT_DEFAULT; } // dessin de la touche Appli
     };
-    enum View { Home, Night, Read, Messages, Write, Stations, Radio, Set1, Set2, Set3, Set4, Set5, Weather, Alarm, Ring, Help, Place, App, Device, Timer, Forecasts, World, Guards, Warn, Iss, Contests, IssSet, ContestSet, Tides, Shores, Search, Classic };
-    enum { SHEETS = 7 }; // pages a glisser, l'horloge comprise
-    enum { DEVICE = 3000 }; // codes d'action de la page Device : 1 revient en arriere
+    enum View { Home, Night, Read, Messages, Write, Stations, Radio, Set1, Set2, Set3, Set4, Set5, Weather, Alarm, Ring, Help, Place, App, Device, Timer, Forecasts, World, Guards, Warn, Iss, Contests, IssSet, ContestSet, Tides, Shores, Search, Roll, Omens, Voices, VoiceSet, Blue, Classic };
+    enum { SHEETS = 8 }; // pages a glisser, l'horloge comprise
+    enum { DEVICE = 3000, BLUETOOTH = 3014 }; // codes d'action de la page Device : 1 revient en arriere, 14 ouvre la rubrique Bluetooth
 
     static RadioFace *create(Host *h);
     void show(View v);
@@ -66,6 +72,12 @@ class RadioFace
     void typed(const char *utf8); // clavier du PC : texte, "\b" efface, "\r" envoie
     void back(void);              // touche Echap ou Retour
     void turn(bool next);         // fleches du clavier : page a glisser suivante ou precedente
+    enum { ROLLS = 5 };
+    static int rollSecs(int i) { static const int S[ROLLS] = {15, 30, 60, 120, 300}; return S[i]; }
+    static const char *rollName(int i) { static const char *const N[ROLLS] = {"15 s", "30 s", "1 min", "2 min", "5 min"}; return N[i]; }
+    void rollGo(int i);           // les pages defilent toutes seules, jusqu'au prochain appui ; i : rang de la duree
+    void rollStop(void);
+    int rolling(void) const { return rollOn - 1; } // rang de la duree, -1 : pas de defilement
     bool alerted(void) const { return alerting; }
     void who(uint32_t n, char *out, size_t len) { nameOf(n, out, len); }
     void loop(void); // a appeler souvent, depuis la tache graphique
@@ -93,6 +105,8 @@ class RadioFace
     void forecast(const Forecast &f);
     void orbit(const Orbit &o);
     void towns(const char *asked, const Town *t, int n); // reponse a fetchTown pour ce nom ; n < 0 : echec
+    void sure(void); // « Envoyer ce message ? »
+    bool spoken(const char *s); // texte dicte au telephone, ajoute au message ; faux : trop long, la fin n'y est pas
     void here(double la, double lo, const char *why = nullptr); // position du telephone ; why : pourquoi elle manque
     void gpsData(const Gps &g) { gps = g; gpsTick = lv_tick_get() | 1; }
     volatile bool fresh; // vrai quand solar ou dx vient de changer
@@ -123,10 +137,22 @@ class RadioFace
     // Concours : modes, bits CW, SSB, numerique ; bands, bits HF, THF ; weekly, rendez-vous reguliers ; utc, heures UTC
     struct Extra { uint32_t magic; uint8_t warn, high, eye, quiet, night, modes, bands, weekly, utc, spare[3]; uint32_t told; } ex;
     void moreLoad(void);
+    // Vent ou orage a la place de l'heure, sans bruit. gust : rafales en km/h, 0 = non ; storm, orage ; secs, duree ; every, minutes entre deux ; lead, heures avant, 0 = seulement sur le moment
+    struct Omen { uint32_t magic; uint8_t gust, storm, secs, every, lead; } om;
+    void omenLoad(void);
+    // Stations entendues en DMR et en C4FM. show : page montree ; land : rang dans LANDS ; modes : VO_DMR, VO_C4FM
+    struct VoiceSets { uint32_t magic; uint8_t show, land, modes, spare; } vc;
+    void voiceLoad(void);
+    void heard(const Heard *h, int n);
+    void voiceState(int mode, int state); // 1 connexion, 2 lu, 3 sans reponse
 
   private:
     friend struct Params;
     int appScroll = 0; // page Application : place dans la liste
+    int kept[Classic + 1]; // place dans la liste de chaque page, + 1 ; 0 : page pas encore ouverte, ou quittee pour de bon
+    int msgNew, msgOut; View writeFrom; // depuis que la page est dessinee : messages arrives, messages sortis de la memoire ; writeFrom : page a retrouver apres Ecrire
+    static bool detour(View v) { return v == Read || v == Write || v == Ring || v == Warn || v == Roll || v == Guards || v == Omens || v == IssSet || v == ContestSet || v == Shores || v == Search || v == VoiceSet; } // pages d'ou l'on revient : la liste d'avant garde sa place
+    void keep(lv_obj_t *o); // liste complete : la remettre a sa place, puis suivre le doigt
     struct Node { uint32_t num, heard; int32_t lat, lon; char sn[6]; char ln[40]; uint8_t via; }; // via : 0 inconnu, 1 radio, 2 Internet
     struct Msg { uint32_t from, time; uint8_t ch, st; bool direct, mine, unread; char text[238]; };
     enum { MAXN = 120, MAXM = 30 };
@@ -140,17 +166,18 @@ class RadioFace
     char buf[204]; bool toDirect; uint32_t toNode; uint8_t toCh; uint8_t kbPage;
     volatile int pending;
     uint32_t tmLeft, tmTick, tmShown, tmSave; bool tmWait, ringTm; uint8_t tmBuilt, tmBig; View ringFrom; // tmWait : decompte a reprendre des que l'heure est connue
-    uint8_t swiping; lv_point_t swipeAt; // 1 : doigt pose, 2 : glissement deja pris en compte
+    uint8_t swiping; lv_point_t swipeAt; uint32_t pressAt; // 1 : doigt pose, 2 : glissement ou appui long deja pris en compte
+    uint8_t rollOn; bool rollNight, rolled; uint32_t rollAt, tipAt; lv_obj_t *tip; // rollOn : 0 arrete, sinon rang de la duree + 1 ; rollNight : lance pendant la nuit ; rolled : page ouverte par le defilement ; tip : petit message passager
     uint32_t lastSec, lastNeedle, sigTick, lastFetch, lastDx, lastFlare, lastWx, wxTick, lastFc, fcTick; uint8_t fcTries; // fcTries : demandes de previsions restees sans reponse
     Wx wx; bool wxBuilt;
-    Forecast fc; uint32_t fcAt, fcSlot; int8_t fcDay; int fcScroll; const char *fcWhy; // fcAt : heure de reception ; fcDay : jour agrandi, -1 : les quatre ; fcWhy : ce que la page encore vide attend
+    Forecast fc; uint32_t fcAt, fcSlot; int8_t fcDay; const char *fcWhy; // fcAt : heure de reception ; fcDay : jour agrandi, -1 : les quatre ; fcWhy : ce que la page encore vide attend
     uint8_t warning; bool warnTest, gdDirty; uint32_t warnAt, sirenAt, gdTick; int sirens, calls; FcWatch ahead; View guardFrom, rest; // warning : 1 rafales, 2 orage, pas encore vus ; rest : derniere page a glisser affichee
     char dxPick[14]; uint32_t mapMin; // DX choisi sur la carte ; minute deja dessinee
     bool off, cfgDirty; uint32_t cfgTick, dimEnd, preview, nightAt; // dimEnd : niveau montre quelques secondes ; preview : nuit essayee pendant 2 minutes
     int alTab, rings, note; bool alDirty, trying; uint32_t alTick, alLast, snoozeAt, ringStart, nextNote;
     int32_t lastRssi; float lastSnr; float needle, target;
     uint8_t traffic[60]; int trafficPos;
-    lv_obj_t *scr, *digits, *meter, *lSec, *lDate, *lZone, *lHead, *lName, *info[8], *lBuf, *banner, *kb, *tab, *beacon[5], *lUtc, *strip, *lTemp, *lHour, *lMin, *lLevel, *shade, *mover, *dxRow[10][2], *lStorm, *wifiIcon, *lPlace[8], *lKp, *lFlare, *lDig[4], *ticks, *lLeft, *lEnd, *lNow, *preset[10], *tmKey[4], *chart, *globe, *lWarn, *lGrey;
+    lv_obj_t *scr, *digits, *meter, *lSec, *lDate, *lZone, *lHead, *lName, *lGust, *lDawn, *info[8], *lBuf, *banner, *kb, *tab, *beacon[5], *lUtc, *strip, *lTemp, *lHour, *lMin, *lLevel, *shade, *mover, *dxRow[10][2], *lStorm, *wifiIcon, *lPlace[8], *lKp, *lFlare, *lDig[4], *ticks, *lLeft, *lEnd, *lNow, *preset[10], *tmKey[4], *chart, *globe, *lWarn, *lGrey;
     int wifiLevel; char place[7]; // locator en cours de reglage
     Gps gps; uint32_t gpsTick, gpsAsk, gpsNew, gpsSent; char gpsSeen[7]; uint8_t gpsState; // carre releve depuis gpsNew
     Dx shown[5]; uint8_t shownN; // DX affiches
@@ -193,15 +220,18 @@ class RadioFace
     int dxFive(void) const { return dxCount < 5 ? dxCount : 5; }
     int fcSlotOf(uint32_t t) const { return fc.n && t >= fc.t0 ? (int)((t - fc.t0) / 3600) : -1; }
     uint32_t fcTime(int i) const { return fc.t0 + i * 3600; }
+    bool gustNext(int &top) const; bool dawnNext(int &temp) const; void bRoll(void); void rollLoop(uint32_t ms); void say(const char *s);
     static bool sheet(View v) { return v == Home || v == Timer || page(v); } // pages a glisser
     bool typing(void) const { return view == Write || view == Device || view == Search; } // une saisie n'est jamais interrompue
-    static bool page(View v) { return v == Forecasts || v == World || v == Iss || v == Contests || v == Tides; }
-    bool stays(void) const { return gd.stay && page(view); }
-    View day(void) const { return gd.stay && page(rest) ? rest : Home; } // page a retrouver apres la nuit, un message ou une sonnerie
+    static bool page(View v) { return v == Forecasts || v == World || v == Iss || v == Contests || v == Tides || v == Voices; }
+    bool stays(void) const { return (gd.stay && page(view)) || (rollOn && sheet(view)); }
+    View day(void) const { return rest == Timer && tim.state == T_DONE ? Home : rollOn || (gd.stay && page(rest)) ? rest : Home; } // page a retrouver apres la nuit, un message ou une sonnerie
     const char *fcWait(void); void bForecast(void); void bWorld(void); void bGuard(void); void bWarn(void);
     void when(uint32_t t, char *o, bool shortly = false); bool warnLine(char *o, size_t n, bool shortly); uint32_t windTone(int g) const;
     int strong(void) const { return gd.gust ? gd.gust : 80; } // vent fort : le seuil choisi, sinon 80 km/h
     uint32_t due(uint32_t t);
+    uint8_t omen, omenDrawn; bool omenTest; int omenSeen; uint32_t omenAt, omenLast; char omenBig[8], omenLine[64]; View omenFrom; lv_obj_t *omenSky; // omen : 0 l'heure, 1 le vent, 2 l'orage ; omenDrawn : ce que la page montre ; omenLast : fin de la derniere alerte
+    int omenSlot(int k) const; void omenGo(int k); void omenLoop(uint32_t ms); void omenDraw(void); void omenAct(int c); void omenName(char *o) const; void bOmens(void); static void drawOmen(lv_event_t *e);
     void watch(void); void guardLoop(uint32_t ms); void guardAct(int c); void guardSave(void); void warn(uint8_t what, bool test); void warnText(char *a, char *b, size_t n, bool full = false); void seen(void); void guardName(char *o);
     void worldTexts(void); int dxNow(void); void spot(int la, int lo, int &x, int &y) const; double sunUp(uint32_t t, double la, double lo);
     bool globeReady(uint32_t n); bool mapBase(lv_layer_t *l, const lv_area_t &a, uint32_t n); void mapHome(lv_layer_t *l, const lv_area_t &a); void mapEdge(lv_layer_t *l, const lv_area_t &a);
@@ -227,6 +257,14 @@ class RadioFace
     void tideFind(void); void tideTexts(bool all); void tideAct(int c); void bTides(void); void bShores(void); void bSearch(void);
     void searchKey(const char *s); void searchGo(void); void searchPick(int i); void searchTexts(void);
     static void drawTide(lv_event_t *e);
+    // FaceVoice.cpp : stations entendues
+    enum { MAXVO = 500 };
+    Heard vo[MAXVO]; int voN, voWord; uint8_t voState[2]; uint32_t voSeen, voAt; // voSeen : page vue pour la derniere fois ; voAt : derniere lecture en C4FM, UTC
+    lv_obj_t *lVo[3], *voList;
+    bool blOn, blSent; char blPin[7]; lv_obj_t *lBlue[3]; // Bluetooth de l'ecran : etat voulu, code tape ; chiffres, explication, touche Enregistrer
+    void blueStart(void); int blueCheck(void) const; void blueTexts(void); void blueAct(int c); void bBlue(void);
+    void voiceLoop(uint32_t ms); void voiceTexts(int above = 0); void voiceAct(int c); void bVoices(void); void bVoiceSet(void);
+    static void drawVoice(lv_event_t *e);
     void moreAct(int c); void moreSave(void); void chips(int y, const char *label, const char *const *t, int code, uint32_t on);
     static void drawIssMap(lv_event_t *e); static void drawIssSky(lv_event_t *e);
     static void drawChart(lv_event_t *e); static void drawGlobe(lv_event_t *e); static void onGlobe(lv_event_t *e); static void drawWarn(lv_event_t *e);
@@ -245,6 +283,9 @@ class RadioFace
     static void drawTicks(lv_event_t *e);
     static void drawWifi(lv_event_t *e);
     static void onKey(lv_event_t *e);
+    // FaceWrite.cpp : page Ecrire. sug : mots proposes ; sugAt : debut du mot tape ; sugGap : une espace vient d'etre ajoutee apres un mot propose ; altText : lettre et ses accents
+    lv_obj_t *lSug[4], *lPhrases, *lMic, *altBox, *sureBox; char sug[4][40]; int sugN; size_t sugAt; bool sugGap; const char *altText;
+    void erase(void); void put(const char *s); void written(void); void suggest(void); void useWord(int i); void accents(const char *s, int i); void writeAct(int c); static void kbDraw(lv_event_t *e);
     static void drawDigits(lv_event_t *e);
     static void drawMeter(lv_event_t *e);
     static void drawWeather(lv_event_t *e);

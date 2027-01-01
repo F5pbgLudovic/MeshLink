@@ -65,6 +65,8 @@ RadioFace *RadioFace::create(Host *h)
     F->timerLoad();
     F->guardLoad();
     F->moreLoad();
+    F->omenLoad();
+    F->voiceLoad();
     F->coastLoad();
     uint8_t dark = 0;
     F->off = h->load("off", &dark, 1) && dark == 1; // eteint avant une coupure : le rester
@@ -146,6 +148,7 @@ void RadioFace::message(uint32_t from, uint32_t to, uint8_t ch, uint32_t t, cons
         memmove(&msg[0], &msg[1], sizeof(Msg) * (MAXM - 1));
         msgs--;
         if (reading >= 0) reading--;
+        if (msgOut < 60) msgOut++;
     }
     Msg &m = msg[msgs++];
     memset(&m, 0, sizeof(m));
@@ -155,6 +158,7 @@ void RadioFace::message(uint32_t from, uint32_t to, uint8_t ch, uint32_t t, cons
     m.ch = ch & 7;
     m.time = t == 0xFFFFFFFF ? 0 : t;
     copy8(m.text, s, sizeof(m.text));
+    if (!opt(2, 3, 1) || !isRobot(m)) msgNew++;
     if (restore || m.mine) return;
     m.unread = !(isRobot(m) && cfg.o[2][3] == 1);
     bool wanted = m.unread && (opt(2, 0, 0) || m.direct || (opt(2, 0, 1) && strstr(chanName(m.ch), "laBla")));
@@ -617,7 +621,9 @@ void RadioFace::onHold(lv_event_t *e)
 {
     // Appui long sur une phrase : y enregistrer le texte en cours
     int i = (int)(intptr_t)lv_event_get_user_data(e);
-    if (!F->buf[0]) return;
+    size_t l = strlen(F->buf);
+    while (l && F->buf[l - 1] == ' ') F->buf[--l] = 0;
+    if (!l) return;
     copy8(F->cfg.phrase[i], F->buf, sizeof(F->cfg.phrase[i]));
     F->host->save("cfg", &F->cfg, sizeof(Settings));
     lv_indev_wait_release(lv_indev_active());
@@ -985,23 +991,20 @@ void RadioFace::timerRow(lv_obj_t *p, int x, int y, int w, lv_color_t c) // temp
 }
 void RadioFace::bHome(void)
 {
-    // En haut : nom et cloche a gauche, indices solaires au centre, Wi-Fi a droite
-    Node *me = find(own);
-    lv_point_t z;
-    lv_text_get_size(&z, me && me->ln[0] ? me->ln : "MeshLink", F25, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-    bell(bellText);
-    const int most = bellText[0] ? 140 : 172, nw = z.x + 2 > most ? most : z.x + 2;
-    lName = text(scr, 16, 6, nw, F25, C(TXT), "");
-    if (bellText[0]) {
-        text(scr, 16 + nw + 6, 5, 30, ICO, lum(), "\uE05D");
-        if (nw <= 92) text(scr, 16 + nw + 35, 10, 52, F18, lum(), bellText);
-    }
-    lv_obj_t *sun = box(scr, 194, 0, 94, 40, BODY, 0);
+    // En haut : plus forte rafale des 24 heures a venir, temperature du prochain matin, indices solaires, Wi-Fi
+    lv_obj_t *air = box(scr, 0, 0, 256, 40, BODY, 0);
+    lv_obj_add_flag(air, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(air, onClick, LV_EVENT_CLICKED, (void *)(intptr_t)(A_VIEW + Forecasts));
+    text(air, 12, 5, 30, ICO, lum(), "\uE1B0");
+    lGust = text(air, 44, 10, 126, F18, C(SOFT), "");
+    text(air, 176, 5, 30, ICO, lum(), "\uE17D");
+    lDawn = text(air, 208, 10, 48, F18, C(SOFT), "");
+    lv_obj_t *sun = box(scr, 258, 0, 86, 40, BODY, 0);
     lv_obj_add_flag(sun, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(sun, onClick, LV_EVENT_CLICKED, (void *)(intptr_t)(A_VIEW + Help));
-    lKp = text(sun, 0, 10, 44, F18, C(SOFT), "", LV_TEXT_ALIGN_RIGHT);
-    lFlare = text(sun, 51, 10, 43, F18, C(SOFT), "");
-    lHead = text(scr, 294, 10, 134, F18, C(SOFT), "", LV_TEXT_ALIGN_RIGHT);
+    lKp = text(sun, 0, 10, 36, F18, C(SOFT), "", LV_TEXT_ALIGN_RIGHT);
+    lFlare = text(sun, 42, 10, 44, F18, C(SOFT), "");
+    lHead = text(scr, 346, 10, 85, F18, C(SOFT), "", LV_TEXT_ALIGN_RIGHT);
     wifiIcon = box(scr, 435, 6, 31, 26, BODY, 0);
     lv_obj_add_event_cb(wifiIcon, drawWifi, LV_EVENT_DRAW_MAIN_END, nullptr);
     lv_obj_t *d = box(scr, 12, 40, 456, 196, DEEP, 14);
@@ -1016,12 +1019,12 @@ void RadioFace::bHome(void)
         digits = box(d, x, 17, w, h, DEEP, 0);
         lv_obj_set_style_text_color(digits, lum(), 0);
         lv_obj_add_event_cb(digits, drawDigits, LV_EVENT_DRAW_MAIN, nullptr);
-        lSec = text(d, x + w + 2, 107, 60, F35, lum(), "");
+        lSec = text(d, x + w + 2, 107, 84, F35, lum(), "");
     } else {
         digits = text(d, sec ? 5 : 42, 20, 372, &rf_font_150, lum(), "", LV_TEXT_ALIGN_CENTER);
         lv_obj_set_style_text_letter_space(digits, -6, 0); // la plus large, 04:44, tient ainsi en entier
         lv_label_set_long_mode(digits, LV_LABEL_LONG_CLIP); // jamais de points de suspension
-        lSec = text(d, 367, 97, 60, F35, lum(), "");
+        lSec = text(d, 367, 97, 84, F35, lum(), "");
     }
     if (wxBuilt) {
         lv_obj_t *p = box(d, opt(0, 3, 1) ? 367 : 361, 4, 78, 92, DEEP, 0);
@@ -1034,18 +1037,21 @@ void RadioFace::bHome(void)
         lTemp = text(p, 0, 62, 78, F21, lum(), "", LV_TEXT_ALIGN_CENTER);
     }
     tmBuilt = timerLook();
+    bell(bellText);
     const int st = tmBuilt & 3, pw = st == T_DONE ? 148 : tmBuilt & 8 ? 144 : tmBuilt & 4 ? 130 : 110;
-    lDate = text(d, 16, 155, tmBuilt ? 424 - pw : 340, F21, lum(), "");
+    lDate = text(d, 16, 155, (tmBuilt ? 424 - pw : 340) - (bellText[0] ? tmBuilt ? 34 : 12 : 0), F21, lum(), "");
+    if (bellText[0]) text(d, tmBuilt ? 412 - pw : 350, 151, 30, ICO, lum(), "\uE05D"); // reveil : son heure a la place du mot « Locale », ou la cloche seule a cote du minuteur
     if (tmBuilt) { // minuteur en route : temps restant a la place du mot « Locale »
         lv_obj_t *p = box(d, 446 - pw, 145, pw, 40, KEY, 20);
         lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_set_style_bg_color(p, C(0x36414a), LV_STATE_PRESSED);
         lv_obj_add_event_cb(p, onClick, LV_EVENT_CLICKED, (void *)(intptr_t)(A_VIEW + Timer));
         timerRow(p, 10, 6, pw - 12, st == T_DONE ? C(0xff6a4d) : st == T_PAUSE ? C(SOFT) : lum());
-    } else lZone = text(d, 356, 155, 78, F21, lum(), opt(0, 2, 1) ? "UTC" : "Locale", LV_TEXT_ALIGN_RIGHT);
+    } else lZone = text(d, bellText[0] ? 380 : 356, 155, bellText[0] ? 58 : 78, F21, lum(), bellText[0] ? bellText : opt(0, 2, 1) ? "UTC" : "Locale", LV_TEXT_ALIGN_RIGHT);
     dots(d, 185);
     meter = box(scr, 12, 248, 238, 142, cfg.o[1][2] == 1 ? 0xf1e8cf : DEEP, 14);
     lv_obj_add_event_cb(meter, drawMeter, LV_EVENT_DRAW_MAIN, nullptr);
+    lName = text(scr, 20, 246, 222, F18, C(cfg.o[1][2] == 1 ? 0x26221b : TXT), "", LV_TEXT_ALIGN_CENTER); // identifiant Meshtastic, coupe a la largeur du cadre
     int n = 0;
     for (int k = 0; k < 5; k++)
         if (cfg.o[4][0] >> k & 1 && n < 3) {
@@ -1151,8 +1157,21 @@ void RadioFace::card(lv_obj_t *p, int y, int i)
     text(c, 14, 32, 400, F18, C(m.st == 2 ? 0xff6a4d : SOFT), s);
     text(c, 14, 56, 430, F21, tone(m), m.text);
 }
+void RadioFace::keep(lv_obj_t *o)
+{
+    const int to = kept[view] - 1;
+    lv_obj_update_layout(o);
+    if (to > 0) { if (lv_obj_get_scroll_dir(o) == LV_DIR_HOR) lv_obj_scroll_to_x(o, to, LV_ANIM_OFF); else lv_obj_scroll_to_y(o, to, LV_ANIM_OFF); }
+    lv_obj_add_event_cb(o, [](lv_event_t *e) {
+        lv_obj_t *o = (lv_obj_t *)lv_event_get_target(e);
+        const int p = lv_obj_get_scroll_dir(o) == LV_DIR_HOR ? lv_obj_get_scroll_x(o) : lv_obj_get_scroll_y(o);
+        F->kept[(intptr_t)lv_event_get_user_data(e)] = LV_MAX(0, p) + 1;
+    }, LV_EVENT_SCROLL, (void *)(intptr_t)view);
+}
 void RadioFace::bMessages(void)
 {
+    if (kept[Messages] > 1) kept[Messages] += msgNew * 93; // liste deja descendue : la ligne lue ne bouge pas
+    msgNew = 0;
     title("Messages");
     key(scr, 378, 6, 90, 44, "Écrire", A_VIEW + Write, F18);
     lv_obj_t *b = box(scr, 0, 58, 480, 422 + EXT, BODY, 0);
@@ -1165,16 +1184,21 @@ void RadioFace::bMessages(void)
         y += 93;
     }
     if (!y) text(b, 24, 20, 430, F21, C(SOFT), "Aucun message pour l'instant.");
+    keep(b);
 }
-static int order[40];
+static uint32_t shownNode[30]; static int shownNodes; // stations de la liste, dans l'ordre
 void RadioFace::bStations(void)
 {
     title("Stations");
     lv_obj_t *b = box(scr, 0, 58, 480, 422 + EXT, BODY, 0);
     lv_obj_add_flag(b, (lv_obj_flag_t)(LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE));
     lv_obj_set_scroll_dir(b, LV_DIR_VER);
-    int n = 0;
-    for (int i = 0; i < nodes; i++) { // les 30 plus recentes
+    int n = 0, order[31];
+    for (int i = 0; i < shownNodes && kept[Stations]; i++) { // de retour : le meme ordre qu'avant
+        Node *d = find(shownNode[i]);
+        if (d) order[n++] = (int)(d - node);
+    }
+    for (int i = 0; i < nodes && !kept[Stations]; i++) { // les 30 plus recentes
         if (node[i].num == own) continue;
         int j = n < 30 ? n++ : 30;
         if (j == 30 && node[order[29]].heard >= node[i].heard) continue;
@@ -1183,12 +1207,14 @@ void RadioFace::bStations(void)
         order[j] = i;
     }
     uint32_t t = host->now();
+    shownNodes = n;
     for (int k = 0; k < n; k++) {
         Node &d = node[order[k]];
+        shownNode[k] = d.num;
         lv_obj_t *c = box(b, 12, k * 67, 456, 60, CARD, 12);
         lv_obj_add_flag(c, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_set_style_bg_color(c, C(0x303840), LV_STATE_PRESSED);
-        lv_obj_add_event_cb(c, onClick, LV_EVENT_CLICKED, (void *)(intptr_t)(A_STATION + order[k]));
+        lv_obj_add_event_cb(c, onClick, LV_EVENT_CLICKED, (void *)(intptr_t)(A_STATION + k));
         char s[64], a[16], z[16];
         text(c, 14, 6, 320, F21, C(TXT), nameOf(d.num, s, sizeof(s)));
         uint32_t m = t && d.heard && t > d.heard ? (t - d.heard) / 60 : 0;
@@ -1204,130 +1230,20 @@ void RadioFace::bStations(void)
         text(c, 340, 33, 104, F18, lum(), z, LV_TEXT_ALIGN_RIGHT);
     }
     if (!n) text(b, 24, 20, 430, F21, C(SOFT), "Aucune station entendue.");
+    keep(b);
 }
 
-#define FN "éèà", " ", "effacer", "envoyer", ""
-static const char *KB0[] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "\n", "a", "z", "e", "r", "t", "y", "u", "i", "o", "p", "\n",
-                            "q", "s", "d", "f", "g", "h", "j", "k", "l", "m", "\n", "w", "x", "c", "v", "b", "n", ",", ".", "?", "'", "\n", "ABC", FN};
-static const char *KB1[] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "\n", "A", "Z", "E", "R", "T", "Y", "U", "I", "O", "P", "\n",
-                            "Q", "S", "D", "F", "G", "H", "J", "K", "L", "M", "\n", "W", "X", "C", "V", "B", "N", ";", ":", "!", "-", "\n", "abc", FN};
-static const char *KB2[] = {"é", "è", "ê", "ë", "à", "â", "ç", "ù", "û", "ô", "\n", "î", "ï", "œ", "É", "È", "À", "Ç", "°", "€", "%", "\n",
-                            "+", "-", "*", "/", "=", "(", ")", "@", "#", "&", "\n", "\"", ":", ";", "!", "_", "<", ">", ",", ".", "?", "\n", "abc", "ABC", " ", "effacer", "envoyer", ""};
-static const char **KBS[3] = {KB0, KB1, KB2};
-static void kbSet(lv_obj_t *k, int p)
-{
-    lv_buttonmatrix_set_map(k, KBS[p]);
-    lv_buttonmatrix_set_button_width(k, 40, 3);
-    lv_buttonmatrix_set_button_width(k, 41, 3);
-    lv_buttonmatrix_set_button_width(k, 42, 5);
-    lv_buttonmatrix_set_button_width(k, 43, 4);
-    lv_buttonmatrix_set_button_width(k, 44, 4);
-    lv_buttonmatrix_set_button_ctrl(k, 44, LV_BUTTONMATRIX_CTRL_CHECKED);
-}
-void RadioFace::onKey(lv_event_t *e)
-{
-    lv_obj_t *o = (lv_obj_t *)lv_event_get_target(e);
-    uint32_t i = lv_buttonmatrix_get_selected_button(o);
-    if (i == LV_BUTTONMATRIX_BUTTON_NONE) return;
-    const char *s = lv_buttonmatrix_get_button_text(o, i);
-    size_t l = strlen(F->buf);
-    if (i == 44) { if (l) F->pending = A_SEND; return; }
-    if (i == 43) {
-        while (l && ((uint8_t)F->buf[l - 1] & 0xC0) == 0x80) l--;
-        if (l) l--;
-        F->buf[l] = 0;
-    } else if (i == 40 || i == 41) {
-        F->kbPage = !strcmp(s, "ABC") ? 1 : !strcmp(s, "abc") ? 0 : 2;
-        kbSet(o, F->kbPage);
-        return;
-    } else if (l + strlen(s) < sizeof(F->buf) - 1)
-        strcat(F->buf, s);
-    lv_label_set_text(F->lBuf, F->buf);
-    lv_obj_scroll_to_y(lv_obj_get_parent(F->lBuf), LV_COORD_MAX, LV_ANIM_OFF);
-}
-void RadioFace::typed(const char *s)
-{
-    if (off || pending >= 0) return;
-    if (view == Device) { host->write(s); return; }
-    if (view == Search) { // Entree : le premier port, sinon la ville par Internet ; ou la premiere ville trouvee
-        if (*s != '\r') searchKey(s);
-        else if (ask[0] && (townMode ? townN > 0 && townMode == 2 : founds > 0)) pending = A_TOWN;
-        else searchGo();
-        return;
-    }
-    size_t l = strlen(buf);
-    const bool erase = *s == '\b', enter = *s == '\r';
-    if (view != Write) { // taper ouvre la page Ecrire, ou repond au message affiche
-        if (erase || enter || (view != Home && view != Messages && view != Read)) return;
-        act(view == Read ? (int)A_REPLY : A_VIEW + Write);
-        l = strlen(buf);
-    }
-    if (enter) { if (l) pending = A_SEND; return; }
-    if (erase) {
-        while (l && ((uint8_t)buf[l - 1] & 0xC0) == 0x80) l--;
-        buf[l ? l - 1 : 0] = 0;
-    } else if (l + strlen(s) < sizeof(buf) - 1) strcat(buf, s);
-    if (!lBuf) return;
-    lv_label_set_text(lBuf, buf[0] ? buf : toDirect ? "Votre message privé" : "Votre message");
-    lv_obj_set_style_text_opa(lBuf, buf[0] ? LV_OPA_COVER : LV_OPA_50, 0);
-    lv_obj_scroll_to_y(lv_obj_get_parent(lBuf), LV_COORD_MAX, LV_ANIM_OFF);
-}
 void RadioFace::back(void)
 {
+    if (rollOn) { rollStop(); if (sheet(view)) return; }
     if (view == Ring || view == Home || pending >= 0) return;
-    if (view == Read) pending = A_CLOSE;
+    if (sureBox) pending = A_UNSURE; // le message reste, pour le corriger
+    else if (altBox) pending = A_ALT + 9;
+    else if (view == Read) pending = A_CLOSE;
     else if (view == Device) pending = DEVICE + 1;
     else if (view == Forecasts && fcDay >= 0) pending = A_DAY + 9; // d'abord les quatre jours
     else if (view == Warn) pending = A_SEEN;
-    else pending = A_VIEW + (view == Place || view == Weather ? Set5 : view == Guards ? guardFrom : view == IssSet ? issFrom : view == ContestSet ? Contests : view == Search ? Shores : view == Shores ? Tides : Home);
-}
-void RadioFace::bWrite(void)
-{
-    title("Écrire");
-    char s[64];
-    if (toDirect) nameOf(toNode, s, sizeof(s));
-    else copy8(s, chanName(toCh), sizeof(s));
-    lv_obj_t *k = key(scr, 196, 6, 272, 44, s, A_CHAN, F21);
-    lv_obj_t *l = lv_obj_get_child(k, 0);
-    lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
-    lv_obj_set_size(l, lv_obj_get_self_width(l) > 250 ? 250 : lv_obj_get_self_width(l) + 2, lv_font_get_line_height(F21));
-    if (toDirect) lv_obj_set_style_text_color(l, lum(), 0);
-    lv_obj_t *d = box(scr, 12, 58, 456, 66 + EXT, DEEP, 12);
-    lv_obj_set_style_border_width(d, 1, 0);
-    lv_obj_set_style_border_color(d, C(RULE), 0);
-    lv_obj_add_flag(d, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_scroll_dir(d, LV_DIR_VER);
-    lBuf = text(d, 12, 6, 0, F21, lum(), buf[0] ? buf : toDirect ? "Votre message privé" : "Votre message");
-    lv_label_set_long_mode(lBuf, LV_LABEL_LONG_WRAP);
-    lv_obj_set_width(lBuf, 430);
-    lv_obj_set_style_text_opa(lBuf, buf[0] ? LV_OPA_COVER : LV_OPA_50, 0);
-    lv_obj_t *f = box(scr, 12, 131 + EXT, 456, 40, BODY, 0);
-    lv_obj_add_flag(f, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_scroll_dir(f, LV_DIR_HOR);
-    lv_obj_set_scrollbar_mode(f, LV_SCROLLBAR_MODE_OFF);
-    int x = 0;
-    for (int i = 0; i < 4; i++) {
-        lv_point_t z;
-        lv_text_get_size(&z, cfg.phrase[i], F18, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-        lv_obj_t *p = key(f, x, 0, z.x + 26, 38, cfg.phrase[i], A_PHRASE + i, F18);
-        lv_obj_add_event_cb(p, onHold, LV_EVENT_LONG_PRESSED, (void *)(intptr_t)i);
-        x += z.x + 33;
-    }
-    kb = lv_buttonmatrix_create(scr);
-    lv_obj_remove_style_all(kb);
-    lv_obj_set_pos(kb, 8, 176 + EXT);
-    lv_obj_set_size(kb, 464, 298);
-    lv_obj_set_style_pad_gap(kb, 5, 0);
-    lv_obj_set_style_text_font(kb, F25, LV_PART_ITEMS);
-    lv_obj_set_style_text_color(kb, C(TXT), LV_PART_ITEMS);
-    lv_obj_set_style_bg_color(kb, C(KEY), LV_PART_ITEMS);
-    lv_obj_set_style_bg_opa(kb, LV_OPA_COVER, LV_PART_ITEMS);
-    lv_obj_set_style_radius(kb, 8, LV_PART_ITEMS);
-    lv_obj_set_style_bg_color(kb, C(0x46535d), (lv_style_selector_t)(LV_PART_ITEMS | LV_STATE_PRESSED));
-    lv_obj_set_style_bg_color(kb, lum(), (lv_style_selector_t)(LV_PART_ITEMS | LV_STATE_CHECKED));
-    lv_obj_set_style_text_color(kb, C(0x171412), (lv_style_selector_t)(LV_PART_ITEMS | LV_STATE_CHECKED));
-    kbSet(kb, kbPage);
-    lv_obj_add_event_cb(kb, onKey, LV_EVENT_VALUE_CHANGED, nullptr);
+    else pending = A_VIEW + (view == Place || view == Weather || view == Blue ? Set5 : view == Guards ? guardFrom : view == IssSet ? issFrom : view == ContestSet ? Contests : view == Search ? Shores : view == Shores ? Tides : view == Roll ? rest : view == Omens ? omenFrom : view == VoiceSet ? Voices : view == Write ? writeFrom : Home);
 }
 void RadioFace::bRadio(void)
 {
@@ -1895,11 +1811,20 @@ void RadioFace::bSettings(int m)
                 x += w + 6;
             }
         }
+        if (m == 0 && l == 3) { // la derniere page a glisser a son propre reglage
+            text(scr, 262, y, 204, F18, C(SOFT), "Stations entendues");
+            key(scr, 262, y + 24, wide("DMR et C4FM") + 24, 39, "DMR et C4FM", A_VOICE + 50, F18, vc.show);
+        }
         if (m == 2 && (l == 1 || l == 3)) { // alertes qui ont leur propre page
             text(scr, 262, y, 204, F18, C(SOFT), l == 1 ? "Passages de l'ISS" : "Vent et orage");
             if (l == 1) issName(s);
             else guardName(s);
             key(scr, 262, y + 24, wide(s) + 28, 39, s, A_VIEW + (l == 1 ? IssSet : Guards), F18);
+        }
+        if (m == 2 && !l) { // vent ou orage a la place de l'heure
+            text(scr, 308, y, 160, F18, C(SOFT), "À la place de l'heure");
+            omenName(s);
+            key(scr, 308, y + 24, wide(s) + 24, 39, s, A_VIEW + Omens, F18);
         }
         if (m == 4 && l == 2 && cfg.o[4][1] & 4) { // bandes, si la page DX est cochee
             x = 178;
@@ -1918,22 +1843,96 @@ void RadioFace::bSettings(int m)
         }
         if (m == 4 && l == 4) {
             snprintf(s, sizeof(s), "Serveur : %s", WXS[cfg.o[1][4] % WX_SERVERS][0]);
-            key(scr, x, y + 24, 230, 39, s, A_VIEW + Weather, F18);
+            key(scr, x, y + 24, wide(s) + 20, 39, s, A_VIEW + Weather, F18);
+            const int on = host->blue(); // Bluetooth de l'appareil relie, ou celui de l'ecran, et son code
+            const char *t = on < 0 ? "Régler" : on ? "En marche" : "Coupé";
+            text(scr, 354, y, 112, F18, C(SOFT), "Bluetooth");
+            key(scr, 354, y + 24, wide(t) + 24, 39, t, host->app() ? (int)BLUETOOTH : A_VIEW + Blue, F18);
         }
         if (l < 4 && MENU[m].line[l + 1].label) box(scr, 14, y + 67, 452, 1, RULE, 0);
     }
     tabs(m);
 }
 
+// ---------------------------------------------------------------- Bluetooth de l'ecran
+// Meshtastic ne sait pas servir a la fois cette facade et un telephone : en marche, il redemarre sur sa page d'attente, sans horloge ni Wi-Fi
+void RadioFace::blueStart(void)
+{
+    const uint32_t p = host->bluePin();
+    blOn = host->blue() == 1;
+    blSent = false;
+    blPin[0] = 0;
+    if (p >= 100000 && p <= 999999 && p != 123456) sprintf(blPin, "%06u", (unsigned)p);
+}
+int RadioFace::blueCheck(void) const // 0 pret, 1 rien de change, 2 code incomplet, 3 code d'usine, 4 envoye
+{
+    if (blSent) return 4;
+    const size_t n = strlen(blPin);
+    if (n == 6 && !strcmp(blPin, "123456")) return 3;
+    if (n < 6 && (blOn || n)) return 2;
+    const bool same = blOn == (host->blue() == 1);
+    return same && (!n || (uint32_t)atoi(blPin) == host->bluePin()) ? 1 : 0;
+}
+void RadioFace::blueTexts(void)
+{
+    static const char *const T[5] = {"Enregistrer et redémarrer", "Rien à enregistrer", "Mot de passe : six chiffres", "123456 est refusé : code d'usine", "L'écran redémarre…"};
+    char s[24] = "";
+    for (int i = 0; i < 6; i++) { const char c[4] = {i < (int)strlen(blPin) ? blPin[i] : '-', i < 5 ? ' ' : (char)0, 0, 0}; strcat(s, c); }
+    setText(lBlue[0], s);
+    setText(lBlue[1], blOn ? "En marche, l'horloge et le Wi-Fi s'arrêtent : l'écran montre le mot de passe et attend un téléphone.\n\nPour revenir à l'horloge, gardez le doigt sur le logo bleu. Le Wi-Fi reviendra aussi."
+                           : "Coupé, personne ne peut entrer dans l'écran par là.\n\nMeshLink ne se sert pas du Bluetooth. Il est utile seulement pour régler l'écran avec l'application Meshtastic d'un téléphone.");
+    const int k = blueCheck();
+    lv_obj_t *l = lv_obj_get_child(lBlue[2], 0);
+    setText(l, T[k]);
+    lv_obj_set_style_text_color(l, C(!k ? 0x171412 : k == 3 ? FAIR : SOFT), 0);
+    lv_obj_set_style_bg_color(lBlue[2], k ? C(KEY) : lum(), 0);
+}
+void RadioFace::bBlue(void)
+{
+    title("Bluetooth de l'écran", Set5);
+    text(scr, 14, 58, 220, F18, C(SOFT), "Bluetooth");
+    key(scr, 14, 81, wide("Coupé") + 26, 39, "Coupé", A_BLUE, F18, !blOn);
+    key(scr, 20 + wide("Coupé") + 26, 81, wide("En marche") + 26, 39, "En marche", A_BLUE + 1, F18, blOn);
+    text(scr, 262, 58, 204, F18, C(SOFT), "Mot de passe");
+    lBlue[0] = text(box(scr, 262, 81, 204, 39, CARD, 10), 0, 6, 204, F21, lum(), "", LV_TEXT_ALIGN_CENTER);
+    lBlue[1] = text(scr, 14, 136, 0, F18, C(TXT), "");
+    lv_label_set_long_mode(lBlue[1], LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(lBlue[1], 230);
+    static const char *const D[] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "0"};
+    for (int i = 0; i < 10; i++) key(scr, 262 + (i == 9 ? 0 : i % 3) * 70, 132 + i / 3 * 66, 64, 60, D[i], A_BLUE + 10 + (i + 1) % 10, F25);
+    key(scr, 332, 330, 134, 60, "Effacer", A_BLUE + 20, F21);
+    lBlue[2] = key(scr, 14, 406 + EXT, 452, 60, "", A_BLUE + 30, F21);
+    blueTexts();
+}
+void RadioFace::blueAct(int c)
+{
+    if (blSent) return;
+    const size_t n = strlen(blPin);
+    if (c < 2) { blOn = c == 1; build(); return; }
+    if (c >= 30) {
+        if (blueCheck()) return;
+        blSent = true;
+        host->setBlue(blOn, n ? (uint32_t)atoi(blPin) : host->bluePin());
+    } else if (c == 20) { if (n) blPin[n - 1] = 0; }
+    else if (n < 6 && (n || c > 10)) { blPin[n] = (char)('0' + c - 10); blPin[n + 1] = 0; } // jamais de zero en tete : Meshtastic le perdrait
+    blueTexts();
+}
+
 // ---------------------------------------------------------------- vie de la facade
 void RadioFace::build(void)
 {
     lv_obj_clean(scr);
-    digits = meter = lSec = lDate = lZone = lHead = lName = lBuf = banner = kb = lUtc = strip = lTemp = lHour = lMin = lLevel = mover = lStorm = wifiIcon = lKp = lFlare = ticks = lLeft = lEnd = lNow = chart = globe = lWarn = lGrey = issMap = issSky = nullptr;
+    msgOut = 0;
+    digits = meter = lSec = lDate = lZone = lHead = lName = lGust = lDawn = lBuf = banner = kb = lUtc = strip = lTemp = lHour = lMin = lLevel = mover = lStorm = wifiIcon = lKp = lFlare = ticks = lLeft = lEnd = lNow = chart = globe = lWarn = lGrey = issMap = issSky = omenSky = voList = nullptr;
+    omenDrawn = 0;
     memset(info, 0, sizeof(info));
     memset(lIss, 0, sizeof(lIss));
     memset(lCt, 0, sizeof(lCt));
     memset(lTd, 0, sizeof(lTd));
+    memset(lVo, 0, sizeof(lVo));
+    memset(lSug, 0, sizeof(lSug));
+    altBox = sureBox = lPhrases = lMic = nullptr;
+    sugN = 0;
     memset(lDig, 0, sizeof(lDig));
     memset(preset, 0, sizeof(preset));
     memset(beacon, 0, sizeof(beacon));
@@ -1965,6 +1964,11 @@ void RadioFace::build(void)
     case Tides: bTides(); break;
     case Shores: bShores(); break;
     case Search: bSearch(); break;
+    case Roll: bRoll(); break;
+    case Omens: bOmens(); break;
+    case Voices: bVoices(); break;
+    case VoiceSet: bVoiceSet(); break;
+    case Blue: bBlue(); break;
     case Device: host->page(); break;
     case Classic: break;
     default: bSettings(view - Set1);
@@ -1978,24 +1982,30 @@ void RadioFace::show(View v)
         preview = 0;
     }
     if (preview && v == Home) v = Night;
-    if (v == Timer && tim.state == T_DONE) timerState(T_OFF); // vu
+    if (v == Timer && tim.state == T_DONE && !rolled) timerState(T_OFF); // vu
     if (v == Night) nightAt = lv_tick_get();
-    if (v != view) {
+    if (v != view && !rolled) {
         char s[60];
         snprintf(s, sizeof(s), "vue %d vers %d, sans appui depuis %u ms", (int)view, (int)v, (unsigned)lv_display_get_inactive_time(nullptr));
         host->note(s);
     }
+    if (!detour(v)) for (int i = 0; i <= Classic; i++) if (i != v) kept[i] = 0; // les autres listes repartiront du haut
+    const bool again = kept[v] > 0; // retour apres un detour, ou page redessinee
+    if (v == Write && view != Write && view != Ring && view != Warn) writeFrom = view == Read && before != Read ? before : view == Messages || view == Stations ? view : Home;
     if (v == Place && view != Place) {
         locator(place);
         if (place[0] < 'A') strcpy(place, "JN18aa"); // position encore inconnue
     }
-    if (v == Forecasts && view != Forecasts && view != Guards) { fcDay = -1; fcScroll = 0; }
-    if (v == World && view != World && lv_tick_get() - lastDx > 120000) lastDx = 0; // des DX tout frais
-    if (v == Guards && view != Guards && view != Warn) guardFrom = view;
-    if (v == Iss && view != Iss && view != IssSet) { issPick = 0; issUp = issRun = false; }
-    if (v == Contests && view != Contests && view != ContestSet) ctPick = 0;
+    if (v == Forecasts && !again) fcDay = -1;
+    if (v == World && view != World && !rolled && lv_tick_get() - lastDx > 120000) lastDx = 0; // des DX tout frais
+    if (v == Guards && view != Guards && view != Warn && view != Omens) guardFrom = view;
+    if (v == Blue && view != Blue) blueStart();
+    if (v == Omens && (view == Set3 || view == Guards)) omenFrom = view;
+    if (v == Iss && !again) { issPick = 0; issUp = issRun = false; }
+    if (v == Contests && !again) ctPick = 0;
     if (v == IssSet && view != IssSet) issFrom = view;
-    if (v == Tides && view != Tides) { tdDay = 0; if (co.pick == 9 && view != Shores) host->locate(1); }
+    if (v == Tides && !again) tdDay = 0;
+    if (v == Tides && view != Tides) { if (co.pick == 9 && view != Shores && !rolled) host->locate(1); }
     if (v == Search && view != Search) { ask[0] = 0; townMode = 0; }
     if (sheet(v)) rest = v;
     if (view == Warn && v != Warn && warnTest) seen();
@@ -2012,6 +2022,7 @@ void RadioFace::show(View v)
     if (preview && v != Night) veil();
     const uint32_t t0 = lv_tick_get();
     build();
+    if (!kept[v]) kept[v] = 1;
     if (lv_tick_get() - t0 > 150) { char s[50]; snprintf(s, sizeof(s), "vue %d construite en %u ms", (int)v, (unsigned)(lv_tick_get() - t0)); host->note(s); }
     if (lv_screen_active() != scr) lv_screen_load(scr);
 }
@@ -2043,7 +2054,8 @@ void RadioFace::update(void)
         char old[8];
         strcpy(old, clockText);
         clockTexts();
-        if (digits && !(view == Ring && ringTm)) {
+        omenDraw();
+        if (digits && !omenDrawn && !(view == Ring && ringTm)) {
             if (!opt(0, 3, 1) || view == Ring) setText(digits, clockText);
             else if (strcmp(old, clockText)) lv_obj_invalidate(digits);
         }
@@ -2075,7 +2087,7 @@ void RadioFace::update(void)
         setText(lNow, clockText);
         if (tim.state != T_RUN) timerTexts(); // en marche, a chaque seconde du decompte
     }
-    if (view == Forecasts || view == Warn || view == Iss || view == Contests || view == Tides) { clockTexts(); setText(lNow, clockText); }
+    if (view == Forecasts || view == Warn || view == Iss || view == Contests || view == Tides || view == Voices) { clockTexts(); setText(lNow, clockText); }
     if (view == Iss) issTexts(false);
     if (view == Contests) ctTexts(false);
     if (view == Tides) tideTexts(false);
@@ -2085,7 +2097,7 @@ void RadioFace::update(void)
         else strcpy(a, "--:-- UTC");
         if (strcmp(a, lv_label_get_text(lNow))) { setText(lNow, a); worldTexts(); lv_obj_invalidate(globe); } // chaque minute
     }
-    if (view == Night && lWarn) { if (!warnLine(a, sizeof(a), false)) a[0] = 0; setText(lWarn, a); }
+    if (view == Night && lWarn) { if (omenDrawn) strcpy(a, omenLine); else if (!warnLine(a, sizeof(a), false)) a[0] = 0; setText(lWarn, a); }
     if (view == Ring && ringTm) {
         char h[8];
         spell(tim.total, b);
@@ -2099,21 +2111,38 @@ void RadioFace::update(void)
     if (view == Home) {
         Node *me = find(own);
         setText(lName, me && me->ln[0] ? me->ln : "MeshLink");
-        if (opt(0, 1, 0) && n) sprintf(a, "%02d", (int)(n % 60));
+        int v;
+        uint32_t tint = SOFT;
+        if (gustNext(v)) {
+            loc(fcTime(v), &t);
+            tint = windTone(fc.h[v].gust);
+            if (tint != BAD && tint != FAIR) tint = TXT;
+            sprintf(a, "%d km/h à %d h", fc.h[v].gust, t.tm_hour % 24);
+        } else strcpy(a, "–");
+        setText(lGust, a);
+        lv_obj_set_style_text_color(lGust, C(tint), 0);
+        const bool dawn = dawnNext(v);
+        if (dawn) sprintf(a, "%d °C", v);
+        else strcpy(a, "–");
+        setText(lDawn, a);
+        lv_obj_set_style_text_color(lDawn, C(dawn ? TXT : SOFT), 0);
+        if (omenDrawn) strcpy(a, omenDrawn == 1 ? "km/h" : "");
+        else if (opt(0, 1, 0) && n) sprintf(a, "%02d", (int)(n % 60));
         else a[0] = 0;
         setText(lSec, a);
         if (!n) strcpy(a, "Heure en attente du réseau");
         else if (opt(0, 4, 1)) {
             char r[12], s[12];
             sun(r, s);
-            snprintf(a, sizeof(a), "Lever %s, coucher %s", r, s);
+            snprintf(a, sizeof(a), tmBuilt && bellText[0] ? "%s – %s" : "Lever %s, coucher %s", r, s);
         } else if (opt(0, 4, 2)) copy8(a, msgs ? msg[msgs - 1].text : "Aucun message", sizeof(a));
         else {
             opt(0, 2, 1) ? gmt(n, &t) : loc(n, &t);
-            snprintf(a, sizeof(a), "%s %d %s %d", DAYS[t.tm_wday % 7], t.tm_mday, MONTHS[t.tm_mon % 12], t.tm_year + 1900);
+            snprintf(a, sizeof(a), tmBuilt && bellText[0] ? "%.3s. %d %s %d" : "%s %d %s %d", DAYS[t.tm_wday % 7], t.tm_mday, MONTHS[t.tm_mon % 12], t.tm_year + 1900);
         }
         lv_color_t c = lum();
-        if (n % 12 < 5 && warnLine(b, sizeof(b), tmBuilt)) { strcpy(a, b); c = C(BAD); } // vent ou orage attendu : en alternance avec la date
+        if (omenDrawn) { strcpy(a, omenLine); c = C(BAD); }
+        else if (n % 12 < 5 && warnLine(b, sizeof(b), tmBuilt)) { strcpy(a, b); c = C(BAD); } // vent ou orage attendu : en alternance avec la date
         setText(lDate, a);
         if (!lv_color_eq(lv_obj_get_style_text_color(lDate, LV_PART_MAIN), c)) lv_obj_set_style_text_color(lDate, c, 0);
         if (lTemp) { sprintf(a, "%d °C", (int)lroundf(wx.temp)); setText(lTemp, a); }
@@ -2133,6 +2162,9 @@ void RadioFace::update(void)
         lv_obj_set_style_text_color(lFlare, C(HUE[flare.rank & 3]), 0);
         int w = host->wifiState() || host->app() ? host->wifi(a, sizeof(a)) : -1; // -1 : coupe
         if (w < 0) a[0] = 0;
+        char *end = a;
+        for (int i = 0; i < 5 && *end; i++) do end++; while (((uint8_t)*end & 0xC0) == 0x80);
+        *end = 0; // les cinq premiers caracteres du nom
         setText(lHead, a);
         lv_obj_set_style_text_color(lHead, C(w > 0 ? TXT : SOFT), 0);
         if (w != wifiLevel) { wifiLevel = w; lv_obj_invalidate(wifiIcon); }
@@ -2256,7 +2288,7 @@ void RadioFace::act(int c)
         apply();
     } else if (c >= A_DAY && c < A_DAY + 10) { // un jour en grand, ou les quatre
         fcDay = c - A_DAY > 3 ? -1 : c - A_DAY;
-        fcScroll = 0;
+        kept[Forecasts] = 1;
         if (view == Forecasts) build();
     } else if (c >= A_DX && c <= A_DX + MAXDX) { // DX a suivre sur la carte ; encore : le plus recent
         c -= A_DX;
@@ -2264,7 +2296,11 @@ void RadioFace::act(int c)
         if (c >= dxCount || !strcmp(dxPick, dx[c].call)) dxPick[0] = 0;
         else copy8(dxPick, dx[c].call, sizeof(dxPick));
         if (view == World) { worldTexts(); lv_obj_invalidate(globe); }
-    } else if (c >= A_ISS) moreAct(c);
+    } else if (c >= A_VOICE) voiceAct(c - A_VOICE);
+    else if (c >= A_BLUE) blueAct(c - A_BLUE);
+    else if (c >= A_OMEN) omenAct(c - A_OMEN);
+    else if (c >= A_ROLL) rollGo(c - A_ROLL);
+    else if (c >= A_ISS) moreAct(c);
     else if (c >= A_PAGE) guardAct(c);
     else if (c >= A_OPT) {
         c -= A_OPT;
@@ -2287,15 +2323,16 @@ void RadioFace::act(int c)
         if (m == 3 && l == 0 && i == 4 && preview) { preview = 0; host->save("cfg", &cfg, sizeof(cfg)); show(view); return; }
         if (m == 2 && l == 4 && (i == 0 || i == 2)) { chirps = 2; chirpAt = lv_tick_get(); } // le faire entendre
         apply();
-    } else if (c >= A_READ && c < A_READ + MAXM) {
-        reading = c - A_READ;
+    } else if (c >= A_READ && c < A_READ + 100) {
+        if (c < A_READ + msgOut) return; // sorti de la memoire entre-temps
+        reading = c - A_READ - msgOut;
         alerting = false;
         before = Messages;
         if (reading < msgs) msg[reading].unread = false;
         show(Read);
-    } else if (c >= A_STATION && c < A_STATION + MAXN) {
+    } else if (c >= A_STATION && c < A_STATION + shownNodes) {
         toDirect = true;
-        toNode = node[c - A_STATION].num;
+        toNode = shownNode[c - A_STATION];
         show(Write);
     } else if (c >= A_AL && c < A_AL + AL_END) {
         c -= A_AL;
@@ -2323,12 +2360,15 @@ void RadioFace::act(int c)
         apply();
     } else if (c >= A_PHRASE && c < A_PHRASE + 4) {
         const char *p = cfg.phrase[c - A_PHRASE];
-        if (strlen(buf) + strlen(p) + 2 < sizeof(buf)) {
+        if (strlen(buf) + strlen(p) + 3 < sizeof(buf)) {
             if (buf[0] && buf[strlen(buf) - 1] != ' ') strcat(buf, " ");
             strcat(buf, p);
+            strcat(buf, " "); // les phrases restent proposees
+            sugGap = true;
         }
         build();
-    } else
+    } else if (c >= A_WORD && c < A_ALT + 10) writeAct(c);
+    else
         switch (c) {
         case A_CLOSE:
             if (reading >= 0 && reading < msgs) msg[reading].unread = false;
@@ -2355,11 +2395,16 @@ void RadioFace::act(int c)
             build();
             break;
         case A_SEND: {
+            if (sureBox) lv_obj_delete(sureBox);
+            sureBox = nullptr;
+            for (size_t l = strlen(buf); l && buf[l - 1] == ' '; l--) buf[l - 1] = 0;
+            if (!buf[0]) { written(); break; }
             char out[sizeof(buf)];
             strcpy(out, buf);
             if (host->send(toDirect, toNode, toCh, out)) {
                 message(own, toDirect ? toNode : 0xFFFFFFFF, toCh, host->now(), buf, false);
                 buf[0] = 0;
+                kept[Messages] = 0; // en haut : le message envoye
                 show(Messages);
             } else if (host->app() && lBuf) {
                 lv_label_set_text(lBuf, "Appareil non relié : message gardé, réessayez.");
@@ -2375,7 +2420,7 @@ void RadioFace::act(int c)
             banner = box(scr, 12, 6, 456, 68, 0, 8);
             lv_obj_set_style_bg_color(banner, lum(), 0);
             lv_obj_add_flag(banner, LV_OBJ_FLAG_CLICKABLE);
-            lv_obj_add_event_cb(banner, onClick, LV_EVENT_CLICKED, (void *)(intptr_t)(typing() ? A_VIEW + view : A_READ + msgs - 1));
+            lv_obj_add_event_cb(banner, onClick, LV_EVENT_CLICKED, (void *)(intptr_t)(typing() ? A_VIEW + view : A_READ + msgs - 1 + msgOut));
             snprintf(s, sizeof(s), "%s, %s", nameOf(m.from, n, sizeof(n)), m.direct ? "privé" : chanName(m.ch));
             text(banner, 14, 6, 428, F21, C(0x171412), s);
             text(banner, 14, 34, 428, F21, C(0x171412), m.text);
@@ -2404,6 +2449,7 @@ void RadioFace::loop(void)
         host->note(s);
     }
     passed = ms;
+    if (tip && ms - tipAt > 2200) { lv_obj_delete(tip); tip = nullptr; }
     swipe();
     if (pending >= 0) {
         int p = pending;
@@ -2513,6 +2559,9 @@ void RadioFace::loop(void)
     if (view == Place && cfg.gps) placeTexts();
     guardLoop(ms);
     issSecond(ms, n0);
+    omenLoop(ms);
+    voiceLoop(ms);
+    rollLoop(ms);
     if (view == Warn) { // bandeau rouge : clignote pendant une minute
         const uint32_t s = (ms - warnAt) / 1000;
         const bool on = (gd.how == 0 || gd.how == 3) && (s >= 60 || !(s & 1));
@@ -2520,8 +2569,9 @@ void RadioFace::loop(void)
         for (int i = 0; i < 2; i++) lv_obj_set_style_text_color(lv_obj_get_child(strip, i), C(on ? DEEP : BAD), 0);
     }
     bool night = isNight();
+    if (!night) rollNight = false;
     const bool held = (view == Timer && tim.state == T_RUN) || stays() || issHold(); // la page reste affichee
-    if ((view == Home || held || (view == Warn && !warnTest && !gd.night)) && night && idle > 20000 && !banner && !issHold()) show(Night);
+    if ((view == Home || held || (view == Warn && !warnTest && !gd.night)) && night && idle > 20000 && !banner && !issHold() && !(rollOn && rollNight)) show(Night);
     else if (view == Night && !night && !preview) show(day());
     else if (view != Home && view != Night && view != Ring && !held && !(view == Warn && !warnTest) && idle > (view == Classic ? host->classicIdle() : 180000u) && !(view == Read && alerting) && !(view == Device && host->keep())) show(Home);
     if (fresh) {
@@ -2541,7 +2591,7 @@ void RadioFace::loop(void)
             host->fetchWeather(cfg.o[1][4], me->lat * 1e-7, me->lon * 1e-7, n0);
         }
         // previsions : toutes les heures ; apres un echec, 20 secondes, une minute, puis 3 minutes
-        if ((gd.pages & 2 || gd.gust || gd.storm || view == Forecasts) && me && (me->lat || me->lon) && (!lastFc || ms - lastFc > (!fcTries ? 3600000u : fcTries < 2 ? 20000u : fcTries < 3 ? 60000u : 180000u))) {
+        if (me && (me->lat || me->lon) && (!lastFc || ms - lastFc > (!fcTries ? 3600000u : fcTries < 2 ? 20000u : fcTries < 3 ? 60000u : 180000u))) {
             lastFc = ms | 1;
             if (fcTries < 200) fcTries++;
             host->fetchForecast(cfg.o[1][4], me->lat * 1e-7, me->lon * 1e-7);

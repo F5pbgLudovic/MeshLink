@@ -61,10 +61,12 @@ static void feed(WAVEHDR *h)
 }
 
 struct Windows : Platform {
-    bool get(const std::string &url, std::string &out) override
+    bool get(const std::string &url, std::string &out) override { return read(url, nullptr, out); }
+    bool post(const std::string &url, const std::string &body, std::string &out) override { return read(url, &body, out); }
+    bool read(const std::string &url, const std::string *body, std::string &out)
     {
         out.clear();
-        const int code = webRead(wide(url), [&](const char *b, size_t n) { out.append(b, n); return out.size() < 500000; });
+        const int code = webRead(wide(url), [&](const char *b, size_t n) { out.append(b, n); return out.size() < 500000; }, body);
         if (code != 200) { // le nom du serveur seulement : l'adresse complete contient la position
             const size_t a = url.find("//") + 2;
             appLog(("reponse " + std::to_string(code) + " de " + url.substr(a, url.find('/', a) - a)).c_str());
@@ -252,6 +254,11 @@ static void menu(void)
     HMENU m = CreatePopupMenu();
     AppendMenuW(m, MF_STRING, 1, L"Ouvrir");
     AppendMenuW(m, MF_STRING | (prefs.front ? MF_CHECKED : 0), 2, L"Toujours au premier plan");
+    HMENU roll = CreatePopupMenu(); // detruit avec le menu
+    for (int i = 0; i < RadioFace::ROLLS; i++) AppendMenuW(roll, MF_STRING | (face->rolling() == i ? MF_CHECKED : 0), 10 + i, (L"Toutes les " + wide(RadioFace::rollName(i))).c_str());
+    AppendMenuW(roll, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(roll, MF_STRING | (face->rolling() < 0 ? MF_GRAYED : 0), 20, L"Arrêter");
+    AppendMenuW(m, MF_POPUP | (face->rolling() >= 0 ? MF_CHECKED : 0), (UINT_PTR)roll, L"Défilement des pages");
     AppendMenuW(m, MF_STRING, 3, L"Ouvrir le journal");
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(m, MF_STRING, 4, L"Quitter");
@@ -262,6 +269,8 @@ static void menu(void)
     if (c == 1) restore();
     if (c == 2) { Windows::setFront(!prefs.front); savePrefs(); if (face->current() == RadioFace::App) face->show(RadioFace::App); }
     if (c == 3) ShellExecuteW(nullptr, L"open", L"notepad.exe", (L"\"" + wide(os.dir) + L"journal.txt\"").c_str(), nullptr, SW_SHOW);
+    if (c >= 10 && c < 10 + RadioFace::ROLLS) { if (hidden) restore(); face->rollGo(c - 10); }
+    if (c == 20) face->rollStop();
     if (c == 4) DestroyWindow(win);
 }
 static bool picture(const std::wstring &p) // BMP 32 bits du dessin, pour les controles
@@ -320,7 +329,7 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l)
         lv_display_trigger_activity(nullptr);
         if (w >= 32 && w != 127) face->typed(utf8(t).c_str());
         else if (w == 8) face->typed("\b");
-        else if (w == 13) face->typed("\r");
+        else if (w == 13 || w == 9) face->typed(w == 9 ? "\t" : "\r");
         return 0;
     }
     case WM_WAKE: feed((WAVEHDR *)w); return 0;

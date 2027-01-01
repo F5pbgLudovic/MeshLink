@@ -2,10 +2,12 @@
 // Memes donnees publiques que l'ecran (firmware/radioface/FaceNet.cpp). Seuls partent la position arrondie a 1 km, vers le serveur meteo, et le nom de ville tape dans la page Autre lieu.
 #include "Web.h"
 #include "Spots.h"
+#include <chrono>
 #include <condition_variable>
 #include <mutex>
 #include <string.h>
 #include <thread>
+#include <time.h>
 static Platform *os;
 static std::mutex gate;
 static std::condition_variable wake;
@@ -89,7 +91,9 @@ static void job(void)
             fcUrl(sv, la, lo, u, sizeof(u));
             Forecast x;
             const bool ok = os->get(u, s) && fcParse(s.c_str(), sv, x);
-            snprintf(note, sizeof(note), "previsions : serveur %d, %s", sv, ok ? "ok" : s.empty() ? "echec, pas de reponse" : "echec, reponse illisible");
+            const bool empty = s.empty();
+            if (ok) { fcGustUrl(la, lo, u, sizeof(u)); if (os->get(u, s)) fcGusts(s.c_str(), x); }
+            snprintf(note, sizeof(note), "previsions : serveur %d, %s", sv, ok ? x.mix ? "ok, rafales de quatre modeles" : "ok, rafales de ce modele seul" : empty ? "echec, pas de reponse" : "echec, reponse illisible");
             appLog(note);
             if (ok) post([x](RadioFace *f) { f->forecast(x); });
         }
@@ -119,4 +123,46 @@ void webPoll(RadioFace *f)
     { std::lock_guard<std::mutex> g(gate); l.swap(done); }
     for (auto &x : l) x(f);
 }
-void webStart(Platform *p) { os = p; std::thread(job).detach(); }
+// ---- stations entendues (Voice.h), tant que la page est affichee
+static std::condition_variable voWake;
+static int voModes, voLand;
+static bool voAsk(const char *url, const char *body, char **out)
+{
+    static std::string r; // une seule tache s'en sert
+    const bool ok = body ? os->post(url, body, r) : os->get(url, r);
+    *out = &r[0];
+    return ok;
+}
+static void voJob(void)
+{
+    static Heard h[VO_BATCH];
+    VoRun go;
+    go.start();
+    time_t told = 0;
+    int reads = 0, seen = 0;
+    for (bool on = false;;) {
+        int modes, land;
+        {
+            std::unique_lock<std::mutex> l(gate);
+            if (!voModes && on) { l.unlock(); go.link.close(voAsk); told = 0; on = false; l.lock(); }
+            voWake.wait(l, [] { return voModes != 0; });
+            modes = voModes; land = voLand;
+        }
+        if (!on) { on = true; go.start(); told = time(nullptr); reads = seen = 0; }
+        reads++;
+        const uint32_t wait = go.step(modes, land, (uint32_t)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(), (uint32_t)time(nullptr), voAsk, h,
+            [&](int n) { seen += n; std::vector<Heard> v(h, h + n); post([v, land](RadioFace *f) { if (f->vc.land == land) f->heard(v.data(), (int)v.size()); }); }, // sinon le choix a change entre-temps
+            [&](int mode, int state) { static int old[2]; if (state != old[mode == VO_C4FM]) { char s[60]; snprintf(s, sizeof(s), "stations entendues : %s, etat %d", mode == VO_C4FM ? "C4FM" : "DMR", state); appLog(s); old[mode == VO_C4FM] = state; } post([=](RadioFace *f) { f->voiceState(mode, state); }); });
+        if (time(nullptr) - told >= 60) { char s[80]; snprintf(s, sizeof(s), "stations entendues : en une minute, %d lectures, %d stations", reads, seen); appLog(s); told = time(nullptr); reads = seen = 0; }
+        std::unique_lock<std::mutex> l(gate);
+        voWake.wait_for(l, std::chrono::milliseconds(wait), [] { return !voModes; });
+    }
+}
+void webVoice(int m, int land)
+{
+    std::lock_guard<std::mutex> l(gate);
+    if (m == voModes && land == voLand) return;
+    voModes = m; voLand = land;
+    voWake.notify_one();
+}
+void webStart(Platform *p) { os = p; std::thread(job).detach(); std::thread(voJob).detach(); }

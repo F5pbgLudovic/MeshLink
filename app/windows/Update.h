@@ -12,4 +12,4 @@ int updateReady(void);               // nouveau programme en place : 1 au bon mo
 void updateRestart(bool small);
 void updateServer(const std::wstring &u); // essais : seulement http://127.0.0.1
 void updateTests(const std::function<void(bool, const char *)> &ok);
-int webRead(const std::wstring &url, const std::function<bool(const char *, size_t)> &take); // code HTTP, 0 sans reponse
+int webRead(const std::wstring &url, const std::function<bool(const char *, size_t)> &take, const std::string *body = nullptr); // body : a envoyer ; code HTTP, 0 sans reponse

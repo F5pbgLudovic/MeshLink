@@ -115,7 +115,7 @@ struct AppHost : RadioFace::Host {
     int wifi(char *s, size_t n) override
     {
         const bool ok = demo || mesh.state == Mesh::Connected;
-        snprintf(s, n, "%s", mesh.state == Mesh::Paused ? "En pause" : mesh.state == Mesh::Away ? "Sans Wi-Fi" : mesh.queued ? "Attente" : mesh.relayed ? "Par le téléphone" : mesh.serial ? "Écran USB" : "Ethernet");
+        snprintf(s, n, "%s", mesh.state == Mesh::Paused ? "Pause" : mesh.state == Mesh::Away ? "Wi-Fi" : mesh.queued ? "Att." : mesh.relayed ? "Tél." : mesh.serial ? "USB" : "LAN");
         return ok ? 4 : 0;
     }
     void setPlace(int32_t la, int32_t lo) override
@@ -131,6 +131,20 @@ struct AppHost : RadioFace::Host {
     void fetchForecast(int s, double la, double lo) override { if (!demo) webForecast(s, la, lo); }
     bool fetchIss(void) override { return demo || webIss(); }
     bool fetchTown(const char *s) override { if (!demo) webTown(s); return !demo; }
+    void voice(int m, int land) override
+    {
+        if (!demo) { webVoice(m, land); return; }
+        static int was;
+        if (!m || was == m * 100 + land + 1) return;
+        was = m * 100 + land + 1;
+        if (land) return;
+        static const Heard H[] = {{"F0ABC", "Camille", 6, 208, VO_DMR, true}, {"F0DEF", "FT5D", 74, 71, VO_C4FM, false}, {"F0GHI", "Dominique", 190, 2080, VO_DMR, false}, {"TK0ABC", "Ange", 405, 208, VO_DMR, false}, {"F0JKL", "FTM-300D", 902, 99, VO_C4FM, false},
+            {"F0MNO", "Claude", 1310, 20844, VO_DMR, false}, {"F0PQR", "FTM-200D", 1985, 71, VO_C4FM, false}, {"FM0ABC", "Maxence", 2640, 340, VO_DMR, false}, {"F0VWX", "Alix", 3302, 933, VO_DMR, false}, {"F0STU", "DroidStar", 4100, 71, VO_C4FM, false}};
+        for (Heard h : H) { h.t = now() - h.t; face->heard(&h, 1); }
+        face->voiceState(VO_DMR, 2);
+        face->voiceState(VO_C4FM, 2);
+    }
+    bool dictate(bool go) override { return os->dictate(go); }
     bool locate(int k) override { return os->locate(demo ? 0 : k); }
     float scale(void) override { return canvas.step / 8.f; }
     void tell(const char *a, const char *b) override { if (!os->foreground()) os->notify(a, b); }
@@ -161,6 +175,7 @@ struct AppHost : RadioFace::Host {
     void page(void) override { paramsPage(); }
     void press(int c) override { paramsPress(c); }
     void write(const char *s) override { paramsTyped(s); }
+    int blue(void) override { return demo ? 0 : mesh.blue; }
     bool keep(void) override { return paramsState() != 0; }
     const lv_font_t *icon(const char **s) override { *s = os->icon(); return &ml_icons_28; }
     void linkState(char *s, size_t n) override

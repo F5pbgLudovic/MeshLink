@@ -24,7 +24,7 @@ ok(len(fw) == 5 and all('MeshLink-ecran-%s-' % F in f and '"%s"' % os.path.basen
 ok(all((os.path.basename(f) + ' ' + sha(f)).encode() in b for f in fw), 'MeshLink.exe connait ces firmwares')
 ok(('MeshLink %s: face ready' % F).encode() in open('dist/firmware/MeshLink-ecran-%s-mise-a-jour.bin' % F, 'rb').read(), 'firmware compile avec ce numero')
 new = lambda out, *src: os.path.getmtime(out) > max(os.path.getmtime(f) for p in src for f in glob.glob(p, recursive=True) if os.path.isfile(f))
-core = ('app/core/*.*', 'firmware/radioface/*.[ch]', 'firmware/radioface/RadioFace.cpp', 'firmware/radioface/FacePages.cpp', 'firmware/radioface/FaceMore.cpp', 'firmware/radioface/FaceTide.cpp')
+core = ('app/core/*.*', 'firmware/radioface/*.[ch]', 'firmware/radioface/RadioFace.cpp', 'firmware/radioface/FacePages.cpp', 'firmware/radioface/FaceMore.cpp', 'firmware/radioface/FaceTide.cpp', 'firmware/radioface/FaceVoice.cpp', 'firmware/radioface/FaceWrite.cpp', 'app/core/fonts/*')
 ok(new('dist/firmware/MeshLink-ecran-%s-mise-a-jour.bin' % F, 'firmware/radioface/*'), 'firmware plus recent que ses sources')
 ok(new(pc, 'app/windows/*', *core), 'MeshLinkPC.exe plus recent que ses sources')
 ok(new(exe, 'src/*', 'build.ps1'), 'MeshLink.exe plus recent que ses sources')

@@ -12,8 +12,8 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("MeshLink")]
 [assembly: AssemblyDescription("Installation d'un écran SenseCAP Indicator et d'une passerelle RAK10720")]
 [assembly: AssemblyCopyright("© 2026 F5PBG, GPL v3")]
-[assembly: AssemblyVersion("1.6.0.0")]
-[assembly: AssemblyFileVersion("1.6.0.0")]
+[assembly: AssemblyVersion("1.7.0.0")]
+[assembly: AssemblyFileVersion("1.7.0.0")]
 
 namespace MeshLink
 {

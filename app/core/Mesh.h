@@ -39,12 +39,14 @@ class Mesh
     bool running(void) const { return worker.joinable(); }
     std::vector<std::string> scan(int port, int ms = 1500); // appareils du reseau local qui ecoutent, sans ce telephone ou ce PC
     int borrow(Wire &x, int ms); // relie x au telephone qui tient l'appareil : 1 il prete sa liaison, 2 il ne la prete pas, 0 aucun telephone ; ms : duree de la recherche, 0 pour sa seule derniere adresse
+    void setBlue(RadioFace *f, int on); // tache graphique
     void poll(RadioFace *f); // depuis la tache graphique : applique ce qui est arrive
     bool sendText(bool direct, uint32_t node, uint8_t ch, const char *text);
     void setPlace(int32_t lat, int32_t lon, uint32_t now);
     uint32_t me = 0;                 // tache graphique
     std::string version;             // idem
     int radio = 0, internet = 0;     // paquets recus
+    int blue = -1;                   // Bluetooth de l'appareil : 0 coupe, 1 en marche, -1 inconnu (idem)
     struct Text { uint32_t from, to, time; uint8_t ch; std::string text; bool mine; };
     std::function<bool(const Text &, bool)> onText; // vrai en second : message redit par le telephone ; rend faux s'il est deja connu
 

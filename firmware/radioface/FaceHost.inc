@@ -99,12 +99,46 @@ struct FaceHost : RadioFace::Host {
         v->controller->sendConfig(meshtastic_Config_NetworkConfig{n});
         v->notifyReboot(true);
     }
+    // Bluetooth : meme ordre que le « mode programmation » de Meshtastic, avec le code choisi ici. Le Wi-Fi coupe pour lui est remis au retour
+    int blue(void) override { return v->db.config.bluetooth.enabled ? 1 : 0; }
+    uint32_t bluePin(void) override { return v->db.config.bluetooth.fixed_pin; }
+    void setBlue(bool on, uint32_t pin) override
+    {
+        meshtastic_Config_NetworkConfig &n = v->db.config.network;
+        if (on && n.wifi_enabled) {
+            const uint8_t back = 1;
+            save("bluewifi", &back, 1);
+            n.wifi_enabled = false;
+            v->controller->sendConfig(meshtastic_Config_NetworkConfig{n});
+        }
+        meshtastic_Config_BluetoothConfig &b = v->db.config.bluetooth;
+        b.mode = meshtastic_Config_BluetoothConfig_PairingMode_FIXED_PIN;
+        b.fixed_pin = pin;
+        b.enabled = on;
+        note(v->controller->sendConfig(meshtastic_Config_BluetoothConfig{b}, v->ownNode) ? on ? "Bluetooth : mise en marche" : "Bluetooth : coupe" : "Bluetooth : echec de l'envoi");
+    }
+    void wifiBack(void) // une fois, quand les reglages sont lus
+    {
+        static bool done = false;
+        uint8_t back = 0;
+        if (done || !v->configComplete) return;
+        done = true;
+        if (!load("bluewifi", &back, 1) || !back || v->db.config.bluetooth.enabled) return;
+        back = 0;
+        save("bluewifi", &back, 1);
+        meshtastic_Config_NetworkConfig &n = v->db.config.network;
+        if (n.wifi_enabled || !n.wifi_ssid[0]) return;
+        n.wifi_enabled = true;
+        v->controller->sendConfig(meshtastic_Config_NetworkConfig{n});
+        note("Bluetooth fini : le Wi-Fi revient");
+    }
     void fetch(bool s, uint8_t d) override { faceNetFetch(s, d); }
     void fetchFlare(void) override { faceNetFlare(); }
     void fetchWeather(int s, double la, double lo, uint32_t t) override { faceNetWeather(s, la, lo, t); }
     void fetchForecast(int s, double la, double lo) override { faceNetForecast(s, la, lo); }
     bool fetchIss(void) override { return faceNetIss(); }
     bool fetchTown(const char *s) override { faceNetTown(s); return true; }
+    void voice(int modes, int land) override { faceNetVoice(modes, land, now()); }
     // Le buzzer est commande par le second processeur (firmware/buzzer), par trames COBS sur le port serie 2
     void beep(uint32_t ms, uint16_t hz, uint8_t duty) override
     {
@@ -215,6 +249,7 @@ void TFTView_320x240::faceLoop(void)
                  (unsigned)ESP.getMinFreeHeap(), (unsigned)ESP.getFreePsram(), (unsigned)ESP.getPsramSize(), (unsigned)mlHost.now(), getRTCQuality(), mlClock.n);
         mlHost.note(s);
     }
+    mlHost.wifiBack();
     faceNetPoll(mlFace, configComplete);
     mlHost.gpsPoll(mlFace);
     displaydriver->setScreenTimeout(0); // la facade gere la veille, la duree choisie sert au retour a l'horloge

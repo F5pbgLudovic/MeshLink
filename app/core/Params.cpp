@@ -20,8 +20,10 @@ LV_FONT_DECLARE(rf_font_18) LV_FONT_DECLARE(rf_font_21) LV_FONT_DECLARE(rf_font_
 #define EXT ((int)lv_display_get_vertical_resolution(nullptr) - 480) // hauteur en plus sur un telephone
 static const uint32_t BODY = 0x080c10, DEEP = 0x101418, CARD = 0x181c20, CHIP = 0x2a3138, DOWN = 0x303840, RULE = 0x283038, TXT = 0xf0f3f5, SOFT = 0x93a0a9, DARK = 0x171412, GOOD = 0x7be08a, WARN = 0xffc53a, BAD = 0xff6a4d;
 enum { P_MENU, P_FIELDS, P_CHANNELS, P_CHOOSE, P_ENTRY, P_REVIEW, P_CONFIRM, P_BUSY, P_DONE };
-enum { K_OPEN, K_BACK, K_REREAD, K_REVIEW, K_SAVE, K_FORGET, K_NEXT, K_RETRY, K_VALID, K_PASTE, K_EYE, K_CLEAR, K_COPY, K_ACT, K_SECTION = 20, K_CHANNEL = 50, K_ACTION = 60, K_PRESET = 70, K_PICK = 100, K_UNDO = 200, K_FIELD = 1000 }; // K_FIELD + reglage * 64 + choix
+enum { K_OPEN, K_BACK, K_REREAD, K_REVIEW, K_SAVE, K_FORGET, K_NEXT, K_RETRY, K_VALID, K_PASTE, K_EYE, K_CLEAR, K_COPY, K_ACT, K_BLUE, K_SECTION = 20, K_CHANNEL = 50, K_ACTION = 60, K_PRESET = 70, K_PICK = 100, K_UNDO = 200, K_FIELD = 1000 }; // K_FIELD + reglage * 64 + choix
 enum { J_READ, J_WRITE, J_ORDER };
+static_assert(RadioFace::DEVICE + K_BLUE == RadioFace::BLUETOOTH, "touche Bluetooth des reglages");
+static const uint64_t PLANT = 123456; // code Bluetooth d'usine, le meme partout
 static const int SECTIONS_N = sizeof(SECTIONS) / sizeof(SECTIONS[0]), ACTIONS_N = sizeof(ACTIONS) / sizeof(ACTIONS[0]);
 
 struct Val { uint64_t v = 0; std::string d; bool operator==(const Val &o) const { return v == o.v && d == o.d; } };
@@ -33,6 +35,7 @@ static uint32_t readAt;
 static char readHour[8];
 static std::vector<Edit> edits;                  // modifications en attente
 static int page = P_MENU, section, number, field, action, origin = RadioFace::Set1; // number : canal, sinon numero de la rubrique
+static bool direct;                              // ouvert sur la seule rubrique Bluetooth : le retour mene aux reglages, pas au menu
 static int menuAt, fieldsAt, channelsAt, chooseAt, reviewAt; // places dans les listes
 static std::string entry, entryError;            // saisie en cours
 static int unit, letters;                        // duree : 0 s, 1 min, 2 h ; clavier : 0 minuscules, 1 majuscules, 2 signes
@@ -274,7 +277,11 @@ static std::string problem(void) // ce qui empeche d'enregistrer
         if (fixedIp() && !(at(Config, 4, 8, 1).v && at(Config, 4, 8, 2).v && at(Config, 4, 8, 3).v)) return "Adresse fixe : remplissez aussi l'adresse de l'appareil, le masque et l'adresse de la box.";
         if (dev.wifi && at(Config, 4, 1).v && at(Config, 4, 3).d.empty()) return "Wi-Fi : indiquez aussi le nom du réseau.";
     }
-    if (touched(Config, 7) && fixedPin() && at(Config, 7, 3).v < 100000) return "Bluetooth : indiquez aussi un code fixe de six chiffres.";
+    if (touched(Config, 7) && at(Config, 7, 1).v && fixedPin()) {
+        const uint64_t c = at(Config, 7, 3).v;
+        if (c < 100000) return "Bluetooth : indiquez aussi un mot de passe de six chiffres.";
+        if (c == PLANT) return "Bluetooth : choisissez un autre mot de passe. 123456 est celui d'usine, connu de tous.";
+    }
     if (touched(Config, 8) && at(Config, 8, 4).v) {
         int s, i, n = 0;
         if (find(Config, 8, 3, 0, s, i)) for (int k = 0; k < 3; k++) n += !value(s, 8, i + k).d.empty();
@@ -868,7 +875,7 @@ static void reviewPage(void)
         lv_obj_t *r = P::box(c, 0, y, 456, 10, CARD, 14);
         const std::string a = shown(e.section, e.field, e.was, false), z = shown(e.section, e.field, e.now, true);
         int h = 11;
-        h += para(r, 16, h, 372, F18, C(SOFT), where(e.section, e.number) + ", " + f.name) + 1;
+        h += para(r, 16, h, 372, F18, C(SOFT), where(e.section, e.number) + (where(e.section, e.number) == f.name ? "" : ", " + std::string(f.name))) + 1;
         const int wa = wide(a, F21), wz = wide(z, F21);
         const bool one = wa + wz + 34 <= 372;
         P::text(r, 16, h, one ? wa + 2 : 372, F21, C(TXT), a);
@@ -982,6 +989,16 @@ static void launch(int what, std::function<std::string(void)> f)
     state = 1;
     job = std::thread([f]() { result = f(); state = 2; });
 }
+static int blueSection(void) { int s, i; return find(Config, 7, 1, 0, s, i) && seen(s) ? s : -1; }
+static int home(void) // page de depart : le menu, ou la rubrique Bluetooth
+{
+    const int s = direct ? blueSection() : -1;
+    if (s < 0) { direct = false; return P_MENU; }
+    section = s;
+    number = SECTIONS[s].number;
+    fieldsAt = 0;
+    return P_FIELDS;
+}
 static void read(void) { launch(J_READ, []() { return deviceRead(mesh, got); }); }
 static void adopt(void) // les valeurs lues remplacent les precedentes ; les modifications en attente restent
 {
@@ -991,6 +1008,7 @@ static void adopt(void) // les valeurs lues remplacent les precedentes ; les mod
     readAt = lv_tick_get();
     const time_t t = time(nullptr);
     strftime(readHour, sizeof(readHour), "%H:%M", localtime(&t));
+    if (blueSection() >= 0) mesh.blue = original(blueSection(), 7, 0).v != 0;
     for (size_t i = edits.size(); i--;) {
         Edit &e = edits[i];
         e.was = original(e.section, e.number, e.field);
@@ -1003,7 +1021,7 @@ static void finish(void)
     state = 0;
     page = P_DONE;
     if (result.empty()) {
-        if (doing == J_READ) { adopt(); page = P_MENU; }
+        if (doing == J_READ) { adopt(); page = home(); }
         if (doing == J_WRITE) {
             const std::vector<Edit> was = edits;
             edits.clear();
@@ -1026,14 +1044,15 @@ static void finish(void)
     }
     if (face->current() == RadioFace::Device) face->show(RadioFace::Device);
 }
-static void leave(void) { page = P_MENU; menuAt = 0; face->show((RadioFace::View)origin); }
-static void open(void)
+static void leave(void) { direct = false; page = P_MENU; menuAt = 0; face->show((RadioFace::View)origin); }
+static void open(bool blue)
 {
     const int v = face->current();
     if ((v >= RadioFace::Set1 && v <= RadioFace::Set5) || v == RadioFace::App) origin = v;
+    direct = blue;
     if (state) page = P_BUSY;
     else if (page == P_DONE && !seenDone) {} // resultat d'un travail fini entre-temps
-    else if (known && (!edits.empty() || demo || lv_tick_get() - readAt < 600000)) page = P_MENU;
+    else if (known && (!edits.empty() || demo || lv_tick_get() - readAt < 600000)) page = home();
     else { menuAt = 0; read(); }
     face->show(RadioFace::Device);
 }
@@ -1041,12 +1060,15 @@ static void back(void)
 {
     switch (page) {
     case P_MENU: if (edits.empty()) leave(); else { reviewAt = 0; go(P_REVIEW); } break; // ne pas quitter sans avoir choisi
-    case P_FIELDS: go(SECTIONS[section].kind == Channel ? P_CHANNELS : P_MENU); break;
+    case P_FIELDS:
+        if (direct) { if (edits.empty()) leave(); else { reviewAt = 0; go(P_REVIEW); } }
+        else go(SECTIONS[section].kind == Channel ? P_CHANNELS : P_MENU);
+        break;
     case P_CHOOSE: go(P_FIELDS); break;
     case P_ENTRY: go(fieldOf(section, field).kind == Psk ? P_CHOOSE : P_FIELDS); break;
     case P_BUSY: if (doing == J_READ) leave(); break; // la lecture continue
-    case P_DONE: if (known) go(P_MENU); else leave(); break;
-    default: go(P_MENU);
+    case P_DONE: if (known) go(home()); else leave(); break;
+    default: go(home());
     }
 }
 static void pick(int k)
@@ -1082,16 +1104,20 @@ static void touch(int i, int k)
     else { entryStart(); go(P_ENTRY); return; }
     set(section, number, i, v);
     after(section, number, i);
+    if (SECTIONS[section].kind == Config && number == 7 && f.path[0] == 1 && v.v && fixedPin() && (at(Config, 7, 3).v < 100000 || at(Config, 7, 3).v == PLANT)) { // en marche : demander tout de suite un mot de passe
+        int s;
+        if (find(Config, 7, 3, 0, s, field)) { entryStart(); entry = ""; go(P_ENTRY); return; }
+    }
     go(P_FIELDS);
 }
 void paramsPress(int c)
 {
-    if (c == K_OPEN) { open(); return; }
+    if (c == K_OPEN || c == K_BLUE) { open(c == K_BLUE); return; }
     if (state && c != K_BACK) return;
     if (c >= K_FIELD) { if ((c - K_FIELD) / 64 < SECTIONS[section].n) touch((c - K_FIELD) / 64, (c - K_FIELD) % 64); return; }
     if (c >= K_UNDO) {
         if (c - K_UNDO < (int)edits.size()) edits.erase(edits.begin() + (c - K_UNDO));
-        go(edits.empty() ? P_MENU : P_REVIEW);
+        go(edits.empty() ? home() : P_REVIEW);
         return;
     }
     if (c >= K_PICK) { pick(c - K_PICK); return; }
@@ -1121,9 +1147,10 @@ void paramsPress(int c)
         { const std::vector<Change> l = changes(owners); const uint32_t who = dev.number; launch(J_WRITE, [l, who]() { return deviceWrite(mesh, who, l, got, lost); }); }
         face->show(RadioFace::Device);
         break;
-    case K_FORGET: edits.clear(); go(P_MENU); break;
+    case K_FORGET: edits.clear(); go(home()); break;
     case K_NEXT:
         if (doing == J_ORDER && ACTIONS[action].then == 1) { read(); face->show(RadioFace::Device); }
+        else if (direct) leave();
         else if (known) go(P_MENU);
         else leave();
         break;
@@ -1387,6 +1414,21 @@ void paramsTests(const std::function<void(bool, const char *)> &ok)
     edits.clear();
     put(Config, 8, 4, 1);
     ok(!problem().empty(), "reglage a distance sans cle refuse");
+    edits.clear();
+    put(Config, 7, 1, 0);
+    ok(problem().empty(), "Bluetooth coupe, code d'usine ou non");
+    edits.clear();
+    put(Config, 7, 2, 0);
+    put(Config, 7, 2, 1);
+    ok(edits.empty() && problem().empty(), "Bluetooth inchange");
+    dev.part[{Config, 7}] = In().set(1, 0).set(2, 1).set(3, 123456).bytes();
+    put(Config, 7, 1, 1);
+    ok(!problem().empty(), "Bluetooth en marche avec le code d'usine refuse");
+    put(Config, 7, 3, 482915);
+    ok(problem().empty() && risks().empty(), "Bluetooth en marche avec un autre code");
+    put(Config, 7, 2, 2);
+    ok(risks().size() == 1, "Bluetooth sans code signale");
+    ok(home() == P_MENU, "menu"); direct = true; ok(home() == P_FIELDS && number == 7 && section == blueSection(), "rubrique Bluetooth ouverte directement"); direct = false;
     edits.clear();
     put(Module, 1, 1, 0);
     ok(problem().empty() && risks().size() == 1, "arret d'Internet signale");

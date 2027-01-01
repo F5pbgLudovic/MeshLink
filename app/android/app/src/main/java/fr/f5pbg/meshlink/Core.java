@@ -20,8 +20,10 @@ import android.os.PersistableBundle;
 import android.view.Surface;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 
 final class Core {
     static { System.loadLibrary("meshlink"); }
@@ -37,6 +39,7 @@ final class Core {
     static native void log(String s);
     static native void note(String s);               // etat des mises a jour
     static native void pasted(String s);             // texte demande par askPaste
+    static native boolean spoken(String s);          // texte dicte ; faux : trop long, la fin n'y est pas
     static native void here(double la, double lo, String why); // position du telephone ; why : pourquoi elle manque, sinon null
     static native String[] readGateway();            // bloquant : erreur, nom, nom court, Gaulix, compte present, source, position, version
     static native String writeGateway(String[] v);   // bloquant : nom, nom court, Gaulix, identifiant, mot de passe, source, position
@@ -78,21 +81,29 @@ final class Core {
     }
 
     // ---- appele par le coeur, depuis ses propres taches
-    static byte[] get(String url) {
+    static byte[] get(String url) { return post(url, null); }
+    static byte[] post(String url, String body) { // body : a envoyer, ou null pour lire
         HttpURLConnection c = null;
+        boolean keep = false; // une reponse lue jusqu'au bout laisse la connexion ouverte pour la demande suivante
         try {
             c = (HttpURLConnection) new URL(url).openConnection();
             c.setConnectTimeout(10000);
             c.setReadTimeout(10000);
             c.setRequestProperty("User-Agent", "MeshLink/" + BuildConfig.VERSION_NAME);
+            if (body != null) {
+                c.setDoOutput(true);
+                c.setRequestProperty("Content-Type", "text/plain;charset=UTF-8");
+                try (OutputStream o = c.getOutputStream()) { o.write(body.getBytes(StandardCharsets.UTF_8)); }
+            }
             if (c.getResponseCode() != 200) { log("reponse " + c.getResponseCode() + " de " + c.getURL().getHost()); return null; } // le nom du serveur seulement : l'adresse complete contient la position
             ByteArrayOutputStream o = new ByteArrayOutputStream();
             byte[] b = new byte[8192];
             try (InputStream i = c.getInputStream()) { for (int n; o.size() < 500000 && (n = i.read(b)) > 0; ) o.write(b, 0, n); }
+            keep = true;
             return o.size() > 0 ? o.toByteArray() : null;
         } catch (Exception e) {
             return null;
-        } finally { if (c != null) c.disconnect(); }
+        } finally { if (c != null && !keep) c.disconnect(); }
     }
     static void notify(String title, String text) {
         try {
@@ -140,6 +151,7 @@ final class Core {
             pasted(s.length() > 250 ? s.substring(0, 250) : s); // plus long qu'aucun reglage : la saisie le dira
         });
     }
+    static void dictate() { main.post(() -> { if (screen != null) screen.dictate(); }); }
     static void locate(boolean ask) { main.post(() -> Where.find(ask)); }
     static void searchUpdate() { main.post(() -> Update.search(true)); }
     static void send() { main.post(() -> { if (screen != null) screen.sendJournal(); }); }

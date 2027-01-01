@@ -67,9 +67,9 @@ void RadioFace::drawWeather(lv_event_t *e)
 // ---------------------------------------------------------------- pages a glisser
 int RadioFace::tour(View *v) const // dans l'ordre ou le doigt les fait defiler
 {
-    static const struct { View v; uint8_t bit; } T[SHEETS] = {{Home, 0}, {Timer, 1}, {Forecasts, 2}, {Tides, 32}, {World, 4}, {Iss, 8}, {Contests, 16}}; // bit : place dans gd.pages
+    static const struct { View v; uint8_t bit; } T[SHEETS] = {{Home, 0}, {Timer, 1}, {Forecasts, 2}, {Tides, 32}, {World, 4}, {Iss, 8}, {Contests, 16}, {Voices, 0}}; // bit : place dans gd.pages, tous pris ; les stations entendues ont leur propre reglage
     int n = 0;
-    for (auto &t : T) if (!t.bit || gd.pages & t.bit) v[n++] = t.v;
+    for (auto &t : T) if (t.v == Voices ? vc.show : !t.bit || gd.pages & t.bit) v[n++] = t.v;
     return n;
 }
 void RadioFace::dots(lv_obj_t *p, int y) // un point par page, celui de la page affichee allume
@@ -89,9 +89,26 @@ void RadioFace::swipe(void)
     if (off || (!down && !swiping)) { swiping = 0; return; }
     lv_point_t p;
     lv_indev_get_point(in, &p);
-    if (!swiping) { swiping = 1; swipeAt = p; return; }
+    if (!swiping) {
+        swiping = 1; swipeAt = p; pressAt = lv_tick_get();
+        if (rollOn) { // un appui arrete le defilement, et rien d'autre
+            rollStop();
+            if (sheet(view)) { swiping = 2; if (down) lv_indev_wait_release(in); }
+        }
+        return;
+    }
     const int dx = p.x - swipeAt.x, dy = p.y - swipeAt.y;
     const bool go = swiping == 1 && sheet(view) && LV_ABS(dx) >= 36 && LV_ABS(dy) * 3 <= LV_ABS(dx) * 2 && !lv_indev_get_scroll_obj(in);
+    if (down && swiping == 1 && sheet(view) && !preview && pending < 0 && lv_tick_get() - pressAt >= 800 && LV_ABS(dx) < 16 && LV_ABS(dy) < 16 && !lv_indev_get_scroll_obj(in)) { // appui long : defilement des pages
+        lv_obj_t *o = view == Timer ? lv_indev_search_obj(scr, &p) : nullptr;
+        bool step = false; // les quatre touches du minuteur se repetent en gardant le doigt
+        for (auto k : tmKey) step |= o && o == k;
+        swiping = 2;
+        if (step) return;
+        lv_indev_wait_release(in);
+        pending = A_VIEW + Roll;
+        return;
+    }
     swiping = !down ? 0 : go ? 2 : swiping;
     if (!go) return;
     if (down) lv_indev_wait_release(in); // le doigt leve ne comptera pas comme un appui
@@ -99,12 +116,76 @@ void RadioFace::swipe(void)
 }
 void RadioFace::turn(bool next) // page suivante ou precedente
 {
+    if (rollOn) rollStop();
     if (!sheet(view)) return;
     View t[SHEETS];
     const int n = tour(t);
     int at = -1;
     for (int i = 0; i < n; i++) if (t[i] == view) at = i;
     pending = at < 0 ? A_VIEW + Home : n < 2 ? -1 : A_VIEW + t[(at + (next ? 1 : n - 1)) % n]; // page masquee, ouverte autrement : retour a l'horloge
+}
+
+// ---------------------------------------------------------------- defilement des pages
+void RadioFace::say(const char *s) // petit message, deux secondes, par-dessus la page
+{
+    if (tip) lv_obj_delete(tip);
+    const int w = wide(s, F21) + 44;
+    tip = box(lv_layer_top(), 240 - w / 2, 414 + EXT, w, 46, 0x2a333b, 23);
+    lv_obj_set_style_border_width(tip, 2, 0);
+    lv_obj_set_style_border_color(tip, lum(), 0);
+    text(tip, 0, 10, w - 4, F21, C(TXT), s, LV_TEXT_ALIGN_CENTER);
+    tipAt = lv_tick_get();
+}
+void RadioFace::rollGo(int i)
+{
+    if (i < 0 || i >= ROLLS) return;
+    char s[70];
+    if (view == Device && host->keep()) return; // un reglage de l'appareil est en cours
+    rollOn = i + 1;
+    rollNight = isNight();
+    rollAt = lv_tick_get();
+    snprintf(s, sizeof(s), "defilement des pages : %s", rollName(i));
+    host->note(s);
+    lv_display_trigger_activity(nullptr);
+    if (!sheet(view) && view != Ring && view != Warn) show(rest);
+    snprintf(s, sizeof(s), "Défilement : %s. Touchez pour l'arrêter.", rollName(i));
+    say(s);
+}
+void RadioFace::rollStop(void)
+{
+    if (!rollOn) return;
+    rollOn = 0;
+    host->note("defilement des pages arrete");
+    say("Défilement arrêté");
+}
+void RadioFace::rollLoop(uint32_t ms) // chaque seconde
+{
+    if (!rollOn) return;
+    if (off || !sheet(view) || banner || alerting || pending >= 0 || (view == Iss && issAuto) || omenDrawn) { rollAt = ms; return; } // message, sonnerie, alerte, nuit ou passage annonce : il reprend ensuite
+    if (ms - rollAt + 100 < rollSecs(rollOn - 1) * 1000u) return;
+    rollAt = ms;
+    View t[SHEETS];
+    const int n = tour(t);
+    int at = -1;
+    for (int i = 0; i < n; i++) if (t[i] == view) at = i;
+    at = (at + 1) % n;
+    if (t[at] == Timer) at = (at + 1) % n; // le minuteur n'a rien a montrer ; en marche, il se voit sur l'horloge
+    if (t[at] == view) return;
+    rolled = true;
+    show(t[at]);
+    rolled = false;
+}
+void RadioFace::bRoll(void)
+{
+    View t[SHEETS];
+    const int n = tour(t) - (gd.pages & 1), up = EXT / 4; // sans le minuteur, qui ne defile pas
+    title("Défilement des pages", rest);
+    lv_obj_t *d = panel(66 + up, 306);
+    text(d, 0, 24, 454, F25, C(TXT), "Changer de page toutes les", LV_TEXT_ALIGN_CENTER);
+    for (int i = 0; i < ROLLS; i++) key(d, i < 2 ? 77 + i * 154 : 20 + (i - 2) * 141, i < 2 ? 74 : 156, i < 2 ? 146 : 133, 72, rollName(i), A_ROLL + i, F25);
+    lv_obj_t *l = text(d, 20, 244, 0, F18, C(SOFT), n < 2 ? "Une seule page est affichée : cochez-en d'autres dans Réglages, Horloge." : "Les pages se suivent toutes seules, jusqu'au prochain appui sur l'écran.", LV_TEXT_ALIGN_CENTER);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(l, 414);
 }
 
 // ---------------------------------------------------------------- previsions
@@ -158,6 +239,27 @@ void RadioFace::watch(void)
     ahead = {-1, -1, -1, -1, -1, -1};
     const uint32_t n = host->now();
     if (fc.n && n) fcWatch(fc, n, strong(), ahead, fcSlotOf(midnight(n, 4))); // les quatre jours du graphique, pas au-dela
+}
+bool RadioFace::gustNext(int &top) const // case de la plus forte rafale des 24 heures a venir
+{
+    const uint32_t n = host->now();
+    const int from = n ? fcSlotOf(n) : -1;
+    top = -1;
+    for (int i = from; from >= 0 && i < from + 24 && i < fc.n; i++)
+        if (fc.h[i].gust < 255 && (top < 0 || fc.h[i].gust > fc.h[top].gust)) top = i;
+    return top >= 0;
+}
+bool RadioFace::dawnNext(int &temp) const // le plus froid du prochain matin, de 6 h a 9 h : celui de demain, ou d'aujourd'hui avant 6 h
+{
+    const uint32_t n = host->now();
+    struct tm a, b;
+    temp = 127;
+    if (!n || !loc(n, &a) || fcSlotOf(n) < 0) return false;
+    for (int i = fcSlotOf(n), end = i + 36; i < end && i < fc.n; i++) {
+        if (!loc(fcTime(i), &b) || b.tm_hour < 6 || b.tm_hour > 9 || (b.tm_mday == a.tm_mday) != (a.tm_hour < 6) || fc.h[i].temp == -128) continue;
+        if (fc.h[i].temp < temp) temp = fc.h[i].temp;
+    }
+    return temp < 127;
 }
 struct Span { int lo, hi, top, rain, kind, n; }; // resume de quelques heures ; top : case de la plus forte rafale
 static Span span(const Forecast &f, int a, int b, bool days) // days : juger le ciel de jour, de 7 h a 21 h
@@ -336,9 +438,7 @@ void RadioFace::bForecast(void)
             text(g, 306, 14, 96, F21, C(w == BAD || w == FAIR ? w : TXT), s, LV_TEXT_ALIGN_RIGHT);
             text(g, 410, 16, 34, F18, C(SOFT), point(fc.h[q.top]), LV_TEXT_ALIGN_RIGHT);
         }
-        lv_obj_update_layout(p);
-        lv_obj_scroll_to_y(p, fcScroll, LV_ANIM_OFF);
-        lv_obj_add_event_cb(p, [](lv_event_t *e) { F->fcScroll = lv_obj_get_scroll_y((lv_obj_t *)lv_event_get_target(e)); }, LV_EVENT_SCROLL, nullptr);
+        keep(p);
         end = 430 + EXT;
     }
     if (fc.n) {
@@ -347,7 +447,7 @@ void RadioFace::bForecast(void)
         struct tm q;
         if (fcAt && loc(fcAt, &q)) snprintf(s, sizeof(s), " à %02d:%02d", q.tm_hour % 24, q.tm_min % 60);
         else s[0] = 0;
-        snprintf(b, sizeof(b), "Prévisions %s (Open-Meteo), reçues%s", N[fc.model & 3], s);
+        snprintf(b, sizeof(b), fc.mix ? "%s ; rafales : 4 modèles (Open-Meteo)%s" : "Prévisions %s (Open-Meteo), reçues%s", N[fc.model & 3], s);
         text(scr, 12, end + 6, 456, F18, C(old ? FAIR : SOFT), b, LV_TEXT_ALIGN_CENTER);
     }
     dots(scr, 466 + EXT);
@@ -590,6 +690,7 @@ void RadioFace::drawWarn(lv_event_t *e) // l'orage se dessine, en grand
 void RadioFace::bGuard(void)
 {
     title("Vent et orage", guardFrom);
+    key(scr, 336, 6, 132, 44, "Horloge", A_VIEW + Omens, F21); // l'autre alerte, sans bruit, a la place de l'heure
     static const char *const L[5] = {"Prévenir si des rafales atteignent, en km/h", "Prévenir si un orage est possible", "Combien de temps avant", "À l'alerte", "Si c'est pendant la nuit"};
     static const char *const T[5][8] = {{"Non", "50", "60", "70", "80", "90", "100", "120"}, {"Oui", "Non"}, {"3 heures", "6 heures", "12 heures", "24 heures"}, {"Son et lumière", "Rien", "Son", "Lumière"}, {"Prévenir la veille au soir", "Sonner la nuit"}};
     for (int l = 0; l < 5; l++) {
@@ -617,7 +718,7 @@ void RadioFace::guardAct(int c)
         show(test ? Guards : c == A_SEEN ? day() : Forecasts);
         return;
     }
-    if (c >= A_PAGE && c < A_PAGE + SHEETS - 1) gd.pages ^= 1 << (c - A_PAGE);
+    if (c >= A_PAGE && c < A_PAGE + 6) gd.pages ^= 1 << (c - A_PAGE);
     else if (c >= A_STAY && c < A_STAY + 2) gd.stay = c - A_STAY;
     else {
         const int l = (c - A_GUARD) / 10, i = (c - A_GUARD) % 10;
@@ -631,6 +732,149 @@ void RadioFace::guardAct(int c)
     }
     gdDirty = true;
     gdTick = lv_tick_get();
+    build();
+}
+
+// ---------------------------------------------------------------- vent ou orage a la place de l'heure, sans bruit
+static const uint8_t OM_GUST[8] = {0, 70, 80, 90, 100, 110, 120, 130}, OM_SECS[5] = {5, 10, 20, 30, 60}, OM_EVERY[5] = {1, 5, 15, 30, 60}, OM_LEAD[5] = {0, 3, 6, 12, 24};
+enum { OM_GUSTS, OM_STORM, OM_LONG, OM_AGAIN, OM_WHEN, OM_TRY }; // lignes de la page
+void RadioFace::omenLoad(void)
+{
+    if (!host->load("horloge", &om, sizeof(om)) || om.magic != MAGIC || !om.secs || !om.every || om.secs > 60 || om.every > 60 || om.lead > 24) om = {MAGIC, 110, 1, 10, 5, 24};
+    omenFrom = Set3;
+    omenSeen = -1;
+}
+void RadioFace::omenName(char *o) const
+{
+    if (om.gust) sprintf(o, om.storm ? "%d km/h, orage" : "%d km/h", om.gust);
+    else strcpy(o, om.storm ? "Orage" : "Pas d'alerte");
+}
+int RadioFace::omenSlot(int k) const // case a annoncer, -1 : rien. 1, la plus forte rafale si elle atteint le seuil ; 2, le premier orage
+{
+    const uint32_t n = host->now();
+    const int from = n ? fcSlotOf(n) : -1;
+    int best = -1;
+    if (from < 0 || !(k == 1 ? om.gust : om.storm)) return -1;
+    for (int i = from; i < from + (om.lead ? om.lead : 1) && i < fc.n; i++) {
+        if (k == 2) { if (fc.h[i].kind == WX_STORM) return i; }
+        else if (fc.h[i].gust < 255 && fc.h[i].gust >= om.gust && (best < 0 || fc.h[i].gust > fc.h[best].gust)) best = i;
+    }
+    return best;
+}
+void RadioFace::omenGo(int k)
+{
+    const int i = omenSlot(k);
+    char u[40], s[60];
+    if (i >= 0) when(fcTime(i), u, true);
+    else strcpy(u, "(exemple)"); // essai, rien de prevu
+    const int g = k != 1 ? 0 : i >= 0 ? fc.h[i].gust : om.gust ? om.gust : 110;
+    if (k == 1) sprintf(omenBig, "%d", g);
+    else omenBig[0] = 0;
+    snprintf(omenLine, sizeof(omenLine), k == 1 ? view == Night ? "Rafales en km/h, %s" : "Rafales %s" : view == Home && tmBuilt ? "Orage %s" : "Orage possible %s", u);
+    omen = k;
+    omenAt = lv_tick_get();
+    if (omenTest || i < 0 || omenSeen == i * 1000 + g) return;
+    omenSeen = i * 1000 + g; // au journal une seule fois
+    snprintf(s, sizeof(s), "a la place de l'heure : %s, %d km/h", k == 1 ? "vent" : "orage", fc.h[i].gust);
+    host->note(s);
+}
+void RadioFace::omenLoop(uint32_t ms) // chaque seconde
+{
+    const bool here = (view == Home || view == Night) && digits;
+    if (omen) {
+        if (here && !off && ms - omenAt + 100 < om.secs * 1000u) return;
+        if (here && !off && omen == 1 && (omenTest ? om.storm != 0 : omenSlot(2) >= 0)) { omenGo(2); return; } // puis l'orage
+        const bool test = omenTest;
+        omen = 0;
+        omenTest = false;
+        omenLast = ms | 1;
+        if (test && here && pending < 0) show(Omens);
+        return;
+    }
+    if (!here || off || preview || banner || alerting || pending >= 0 || (omenLast && ms - omenLast < om.every * 60000u)) return;
+    const int k = omenSlot(1) >= 0 ? 1 : omenSlot(2) >= 0 ? 2 : 0;
+    if (k) omenGo(k);
+}
+void RadioFace::omenDraw(void) // change les chiffres, sans refaire la page
+{
+    const int k = (view == Home || view == Night) && digits ? omen : 0;
+    if (k == omenDrawn) return;
+    const bool seg = opt(0, 3, 1);
+    const lv_color_t c = view == Night ? lv_obj_get_style_text_color(digits, LV_PART_MAIN) : k ? C(BAD) : lum();
+    omenDrawn = k;
+    if (omenSky) { lv_obj_delete(omenSky); omenSky = nullptr; }
+    if (seg) {
+        static char four[8]; // quatre chiffres, comme l'heure
+        snprintf(four, sizeof(four), "%4s", omenBig);
+        lv_obj_set_user_data(digits, k == 1 ? four : nullptr);
+        lv_obj_invalidate(digits);
+    } else setText(digits, k == 1 ? omenBig : clockText);
+    lv_obj_set_style_text_color(digits, c, 0);
+    if (lSec) {
+        const bool small = seg && k == 1; // « km/h » a cote des 7 segments, plus larges
+        lv_obj_set_style_text_color(lSec, c, 0);
+        lv_obj_set_style_text_font(lSec, small ? F25 : F35, 0);
+        lv_obj_set_style_translate_y(lSec, small ? 9 : 0, 0);
+    }
+    if (k != 2) { lv_obj_remove_flag(digits, LV_OBJ_FLAG_HIDDEN); return; }
+    lv_obj_add_flag(digits, LV_OBJ_FLAG_HIDDEN);
+    omenSky = box(lv_obj_get_parent(digits), view == Night ? 70 : wxBuilt ? 8 : 58, view == Night ? 130 + EXT / 2 : 8, 340, 140, 0, 0); // nuage et eclair, puis le mot
+    lv_obj_set_style_bg_opa(omenSky, 0, 0);
+    lv_obj_set_style_text_color(omenSky, c, 0);
+    lv_obj_add_event_cb(omenSky, drawOmen, LV_EVENT_DRAW_MAIN, nullptr);
+    text(omenSky, 186, 50, 150, F35, c, "Orage");
+}
+void RadioFace::drawOmen(lv_event_t *e)
+{
+    lv_obj_t *o = (lv_obj_t *)lv_event_get_target(e);
+    lv_layer_t *l = lv_event_get_layer(e);
+    lv_area_t a;
+    lv_obj_get_coords(o, &a);
+    if (F->view != Night) { drawSky(l, a.x1 + 26, a.y1 + 9, 2.4f, WX_STORM, true, DEEP); return; }
+    static const int8_t T[2][6] = {{40, 0, 0, 68, 34, 68}, {22, 120, 62, 52, 28, 52}}; // la nuit, un eclair seul, dans la couleur de l'heure
+    for (auto &t : T) {
+        lv_draw_triangle_dsc_t d;
+        lv_draw_triangle_dsc_init(&d);
+        d.color = lv_obj_get_style_text_color(o, LV_PART_MAIN);
+        for (int i = 0; i < 3; i++) { d.p[i].x = a.x1 + 84 + t[i * 2]; d.p[i].y = a.y1 + 10 + t[i * 2 + 1]; }
+        lv_draw_triangle(l, &d);
+    }
+}
+void RadioFace::bOmens(void)
+{
+    title("À la place de l'heure", omenFrom);
+    static const char *const G[] = {"Non", "70", "80", "90", "100", "110", "120", "130", nullptr}, *const S[] = {"Oui", "Non", nullptr}, *const D[] = {"5 s", "10 s", "20 s", "30 s", "1 min", nullptr}, *const A[] = {"1 min", "5 min", "15 min", "30 min", "1 heure", nullptr}, *const W[] = {"En cours", "3 h", "6 h", "12 h", "24 h", nullptr};
+    auto at = [](const uint8_t *t, int n, int v) { for (int i = 0; i < n; i++) if (t[i] == v) return 1u << i; return 0u; };
+    chips(58, "Montrer les rafales d'au moins, en km/h", G, A_OMEN + OM_GUSTS * 10, at(OM_GUST, 8, om.gust));
+    chips(126, "Montrer un orage possible", S, A_OMEN + OM_STORM * 10, om.storm ? 1 : 2);
+    chips(194, "Pendant", D, A_OMEN + OM_LONG * 10, at(OM_SECS, 5, om.secs));
+    chips(262, "Toutes les", A, A_OMEN + OM_AGAIN * 10, at(OM_EVERY, 5, om.every));
+    chips(330, "Combien de temps avant", W, A_OMEN + OM_WHEN * 10, at(OM_LEAD, 5, om.lead));
+    lv_obj_t *t = text(scr, 14, 404, 0, F18, C(SOFT), "Sans bruit : le vent ou l'orage prévu prend la place de l'heure, puis elle revient.");
+    lv_label_set_long_mode(t, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(t, 310);
+    if (om.gust || om.storm) key(scr, 336, 414, 132, 50, "Essayer", A_OMEN + OM_TRY * 10, F21);
+}
+void RadioFace::omenAct(int c)
+{
+    const int l = c / 10, i = c % 10;
+    if (l == OM_TRY) {
+        if (!digits && view == Omens && (om.gust || om.storm)) {
+            show(Home);
+            if (!digits) return; // nuit essayee, ecran eteint
+            omenTest = true;
+            omenGo(om.gust ? 1 : 2);
+            update();
+        }
+        return;
+    }
+    if (l == OM_GUSTS) om.gust = OM_GUST[i & 7];
+    if (l == OM_STORM) om.storm = !i;
+    if (l == OM_LONG) om.secs = OM_SECS[i % 5];
+    if (l == OM_AGAIN) om.every = OM_EVERY[i % 5];
+    if (l == OM_WHEN) om.lead = OM_LEAD[i % 5];
+    omenLast = 0; // au retour sur l'horloge, tout de suite
+    host->save("horloge", &om, sizeof(om));
     build();
 }
 
@@ -934,6 +1178,7 @@ void RadioFace::bWorld(void)
     lDate = text(mover, 2, 4, 452, F21, C(SOFT), "", LV_TEXT_ALIGN_CENTER);
     dots(scr, 466 + EXT);
     worldTexts();
+    keep(mover);
 }
 void RadioFace::worldTexts(void) // liste et soleil ; appele a l'arrivee des donnees, au choix d'un DX et chaque minute
 {
