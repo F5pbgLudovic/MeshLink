@@ -47,6 +47,7 @@ class Mesh
     std::string version;             // idem
     int radio = 0, internet = 0;     // paquets recus
     int blue = -1;                   // Bluetooth de l'appareil : 0 coupe, 1 en marche, -1 inconnu (idem)
+    int fixed = 0;                   // l'appareil garde une position fixe (idem) ; 0 aussi tant qu'on ne sait pas
     struct Text { uint32_t from, to, time; uint8_t ch; std::string text; bool mine; };
     std::function<bool(const Text &, bool)> onText; // vrai en second : message redit par le telephone ; rend faux s'il est deja connu
 

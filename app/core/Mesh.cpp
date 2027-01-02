@@ -344,6 +344,7 @@ void Mesh::handle(const std::string &m)
         post([=](RadioFace *f) { f->setNode(num, s.c_str(), l.c_str(), heard, via); f->setPosition(num, la, lo); });
     } else if (r.has(5)) {
         const In c(r.d(5));
+        if (c.has(2)) { const int on = In(c.d(2)).u(3) != 0; post([this, on](RadioFace *) { fixed = on; }); }
         if (c.has(6)) { const uint32_t h = (uint32_t)In(c.d(6)).u(8); if (h) hops = h; }
         if (c.has(7)) { const int on = In(c.d(7)).u(1) != 0; post([this, on](RadioFace *f) { setBlue(f, on); }); }
     } else if (r.has(10)) {
@@ -453,7 +454,7 @@ void Mesh::keep(const std::string &m)
     }
     else if (r.has(4)) { stations[(uint32_t)In(r.d(4)).u(1)] = m; if (complete) push(fresh, m, 200); }
     else if (r.has(3) || r.has(13)) kept.push_back(m);
-    else if (r.has(5)) { const In c(r.d(5)); if (c.has(6)) kept.push_back(m); else if (c.has(7)) kept.push_back(Out().b(5, Out().b(7, Out().u(1, In(c.d(7)).u(1)).s).s).s); } // Bluetooth : en marche ou non, sans son code
+    else if (r.has(5)) { const In c(r.d(5)); if (c.has(6)) kept.push_back(m); else if (c.has(2)) kept.push_back(Out().b(5, Out().b(2, Out().u(3, In(c.d(2)).u(3)).s).s).s); else if (c.has(7)) kept.push_back(Out().b(5, Out().b(7, Out().u(1, In(c.d(7)).u(1)).s).s).s); } // position : fixe ou non ; Bluetooth : en marche ou non, sans son code
     else if (r.has(10)) { const In c(r.d(10)); kept.push_back(Out().b(10, Out().u(1, c.u(1)).b(2, Out().b(3, In(c.d(2)).d(3)).s).u(3, c.u(3)).s).s); } // nom du canal, sans sa cle
 }
 void Mesh::written(uint32_t to, uint8_t ch, const std::string &data, uint32_t id)

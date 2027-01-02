@@ -3,8 +3,8 @@
 `radioface/` contient la façade MeshLink. `appliquer.py` l'ajoute aux sources de device-ui, l'interface officielle de Meshtastic.
 
 1. `git clone --recurse-submodules --branch v2.7.26.54e0d8d https://github.com/meshtastic/firmware fw`
-2. Télécharger les sources de [device-ui, commit 1c45ebc](https://github.com/meshtastic/device-ui/archive/1c45ebc7433acb8ba3fe96a6f7deca9c43fa54cf.zip) dans `ui/device-ui`, et copier `TFTView_320x240.cpp`, `TFTView_320x240.h`, `LGFX_INDICATOR.h` et `ViewController.cpp` d'origine dans `ui/orig`.
-3. `python appliquer.py ui/device-ui ui/orig`
+2. Télécharger les sources de [device-ui, commit 1c45ebc](https://github.com/meshtastic/device-ui/archive/1c45ebc7433acb8ba3fe96a6f7deca9c43fa54cf.zip) dans `ui/device-ui`, et copier `TFTView_320x240.cpp`, `TFTView_320x240.h`, `LGFX_INDICATOR.h`, `ViewController.cpp` et `LogRotate.cpp` d'origine dans `ui/orig`.
+3. `python appliquer.py ui/device-ui ui/orig fw` (`fw` : les stations et la position ne se perdent plus quand leur enregistrement échoue ou que le courant est coupé)
 4. Dans `fw/platformio.ini`, section `[device-ui_base]`, remplacer l'adresse de device-ui par `symlink://../ui/device-ui`.
 5. Sous Windows, retirer `-flto` de `fw/variants/esp32/esp32-common.ini`.
 6. Dans `fw`, avec PlatformIO : `pio run -e seeed-sensecap-indicator-tft -t buildprog`, puis `python assembler.py`.
@@ -23,8 +23,8 @@ Sous Windows, le compilateur échoue (« CreateProcess: No such file or director
 
 | Fichier publié | Adresse d'écriture |
 |---|---|
-| `MeshLink-ecran-1.07-complet.bin` | 0x0 |
-| `MeshLink-ecran-1.07-ota.bin` | 0x5D0000 |
-| `MeshLink-ecran-1.07-fichiers.bin` | 0x670000 |
-| `MeshLink-ecran-1.07-mise-a-jour.bin` (réglages conservés) | 0x10000 |
-| `MeshLink-ecran-1.07-buzzer.uf2` | second processeur, lecteur `RPI-RP2` |
+| `MeshLink-ecran-1.08-complet.bin` | 0x0 |
+| `MeshLink-ecran-1.08-ota.bin` | 0x5D0000 |
+| `MeshLink-ecran-1.08-fichiers.bin` | 0x670000 |
+| `MeshLink-ecran-1.08-mise-a-jour.bin` (réglages conservés) | 0x10000 |
+| `MeshLink-ecran-1.08-buzzer.uf2` | second processeur, lecteur `RPI-RP2` |

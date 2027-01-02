@@ -2,8 +2,8 @@
 1 ICON "../../MeshLink.ico"
 1 RT_MANIFEST "app.manifest"
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 1,7,0,0
-PRODUCTVERSION 1,7,0,0
+FILEVERSION 1,8,0,0
+PRODUCTVERSION 1,8,0,0
 BEGIN
   BLOCK "StringFileInfo"
   BEGIN
@@ -11,8 +11,8 @@ BEGIN
     BEGIN
       VALUE "FileDescription", "MeshLink PC"
       VALUE "ProductName", "MeshLink PC"
-      VALUE "FileVersion", "1.07"
-      VALUE "ProductVersion", "1.07"
+      VALUE "FileVersion", "1.08"
+      VALUE "ProductVersion", "1.08"
       VALUE "LegalCopyright", "(c) 2026 F5PBG, GPL v3"
     END
   END

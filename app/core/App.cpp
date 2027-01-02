@@ -125,6 +125,7 @@ struct AppHost : RadioFace::Host {
         face->setPosition(mesh.me, la, lo);
         appLog("position fixe envoyee a l'appareil");
     }
+    int placeFixed(void) override { return demo || mesh.state != Mesh::Connected ? -1 : mesh.fixed; }
     void fetch(bool s, uint8_t d) override { if (!demo) webFetch((s ? 1 : 0) | (d ? 2 : 0), d); }
     void fetchFlare(void) override { if (!demo) webFetch(8, 0); }
     void fetchWeather(int s, double la, double lo, uint32_t t) override { if (!demo) webWeather(s, la, lo, t); }

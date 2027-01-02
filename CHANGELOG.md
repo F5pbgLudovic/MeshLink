@@ -6,6 +6,16 @@ Une version comprend toujours MeshLink (Windows), MeshLink PC, l'application And
 
 La dernière version contient tout ce que les précédentes ont apporté : inutile de les installer. Le code source de chacune reste dans les [étiquettes du dépôt](https://github.com/F5pbgLudovic/MeshLink/tags). *The latest version includes everything below, so there is no need to install earlier ones; the source code of each version stays under the repository tags.*
 
+## 1.08 (2027-01-02)
+
+**À réinstaller sur l'écran** : branchez-le en USB, ouvrez MeshLink, puis « Mettre à jour l'interface de l'écran ».
+
+- **Position perdue, remise toute seule** : si l'écran ou la passerelle perd sa position, par exemple après une coupure de courant, MeshLink la remet dans les trois minutes qui suivent la mise en route et l'annonce sur l'horloge. Il reprend la dernière position de ce même appareil, sinon, sur l'écran, celle de la page Marées, sinon celle de votre autre station au même indicatif.
+- **Alerte sur l'horloge** : si MeshLink n'a rien à remettre, ou si la position a été retirée, « Position à régler » s'affiche en rouge en haut à gauche, à la place du vent et de la température. Touchez-la pour choisir votre locator.
+- **Stations et position mieux gardées** : une lecture d'Internet pouvait fausser l'enregistrement des stations sur l'écran, qui les perdait alors avec sa position. Il n'enregistre plus jamais pendant une lecture, vérifie ce qu'il a écrit, et garde l'ancien fichier jusque-là, même si le courant s'arrête.
+
+*A lost position comes back by itself: if the screen or the gateway loses its position, for example after a power cut, MeshLink restores it within three minutes of starting and says so on the clock. It uses the last position of that same device, or, on the screen, the one from the Tides page, or that of your other station with the same callsign. Alert on the clock: when MeshLink has nothing to restore, or when the position was removed, « Position à régler » (position to be set) shows in red at the top left, in place of the wind and the temperature. Touch it to choose your locator. Stations and position kept more safely: reading from the Internet could spoil the saving of the stations on the screen, which then lost them along with its position. It no longer saves during such a reading, checks what it has written, and keeps the old file until then, even if the power stops. The screen must be updated over USB.*
+
 ## 1.07 (2027-01-01)
 
 **À réinstaller sur l'écran** : branchez-le en USB, ouvrez MeshLink, puis « Mettre à jour l'interface de l'écran ».

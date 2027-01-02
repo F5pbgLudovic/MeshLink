@@ -36,6 +36,34 @@ static Town sTown[6];
 static volatile int sTowns;
 static volatile bool sGotTown;
 
+// Une connexion chiffree et une ecriture dans la memoire de l'ecran se genent : le fichier ecrit est faux (« Readback failed »), et l'ecran peut redemarrer
+// (releve le 2027-01-01 : les stations et la position en ont ete perdues). Donc jamais les deux ensemble : qui ecrit retient les demandes suivantes, puis attend la fin de celle en route
+static volatile int sStill, sOnline;
+void faceNetStill(int d) { __atomic_add_fetch(&sStill, d, __ATOMIC_SEQ_CST); }
+bool faceNetCalm(void) { return __atomic_load_n(&sOnline, __ATOMIC_SEQ_CST) == 0; }
+struct Online { // le temps d'une demande
+    const bool mine;
+    Online(bool held = false) : mine(!held)
+    {
+        while (mine) {
+            __atomic_add_fetch(&sOnline, 1, __ATOMIC_SEQ_CST);
+            if (!__atomic_load_n(&sStill, __ATOMIC_SEQ_CST)) return;
+            __atomic_sub_fetch(&sOnline, 1, __ATOMIC_SEQ_CST);
+            vTaskDelay(20);
+        }
+    }
+    ~Online() { if (mine) __atomic_sub_fetch(&sOnline, 1, __ATOMIC_SEQ_CST); }
+};
+// Appele par Meshtastic (appliquer.py) autour de ses ecritures ; 8 s au plus, un serveur muet ne doit pas tout arreter
+extern "C" void meshlinkWrite(bool on)
+{
+    if (!on) { faceNetStill(-1); return; }
+    faceNetStill(1);
+    const uint32_t t = millis();
+    while (!faceNetCalm() && millis() - t < 8000) vTaskDelay(10);
+    if (millis() - t > 1000) ILOG_INFO("MeshLink: ecriture apres %u ms, Internet occupe", (unsigned)(millis() - t));
+}
+
 // Les gros tampons du chiffrement vont dans la grande memoire : l'interne, comptee, sert a tout l'appareil. Les petits, tres sollicites par les calculs, y restent
 static void *roomy(size_t n, size_t size)
 {
@@ -49,6 +77,7 @@ static bool get(const char *url, String &out, size_t head = 0)
         if (i == 40) { ILOG_WARN("MeshLink: memoire interne trop basse pour Internet : %u", (unsigned)ESP.getFreeHeap()); return false; }
         vTaskDelay(250);
     }
+    Online on;
     const uint32_t before = ESP.getFreeHeap(), low = ESP.getMinFreeHeap(); // au journal : ce que chaque demande prend
     WiFiClientSecure c;
     c.setInsecure(); // donnees publiques, sans secret
@@ -200,10 +229,15 @@ static bool unzip(const uint8_t *b, size_t n) // gzip : un en-tete, les donnees,
     sText[r == TINFL_STATUS_DONE ? out : 0] = 0;
     return r == TINFL_STATUS_DONE;
 }
+static void voStop(void) { Online on; sVoNet->stop(); }
+static bool sVoAgain; // seconde tentative, dans la premiere
 static bool voAsk(const char *url, const char *body, char **out)
 {
-    while (sBusy && sVoWant) { sVoNet->stop(); vTaskDelay(100); }
+    const bool again = sVoAgain;
+    sVoAgain = false;
+    while (!again && sBusy && sVoWant) { voStop(); vTaskDelay(100); }
     for (int i = 0; !sVoNet->connected() && ESP.getFreeHeap() < 60000; i++) { if (i == 40 || !sVoWant) return false; vTaskDelay(250); }
+    Online on(again);
     const bool open = sVoNet->connected(); // connexion gardee : le serveur a pu la fermer entre-temps
     sSink->n = 0;
     sVoWeb->setReuse(true);
@@ -216,7 +250,7 @@ static bool voAsk(const char *url, const char *body, char **out)
     const bool ok = r == 200 && sVoWeb->writeToStream(sSink) >= 0;
     sVoWeb->end();
     if (!ok) sVoNet->stop();
-    if (r < 0 && open && sVoWant) return voAsk(url, body, out); // une seule fois : elle n'est plus ouverte
+    if (r < 0 && open && sVoWant) { sVoAgain = true; return voAsk(url, body, out); } // une seule fois : elle n'est plus ouverte
     sSink->p[sSink->n] = 0;
     *out = sSink->p;
     if (ok && sSink->n > 2 && (uint8_t)sSink->p[0] == 0x1f && (uint8_t)sSink->p[1] == 0x8b) {
@@ -252,6 +286,7 @@ static void voJob(void *)
     }
     ILOG_INFO("MeshLink: stations entendues : fin, %u lectures, %u Ko", (unsigned)reads, (unsigned)(bytes / 1024));
     delete sVoWeb;
+    voStop();
     delete sVoNet;
     heap_caps_free(sSink->p);
     heap_caps_free(sText);

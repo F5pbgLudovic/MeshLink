@@ -68,6 +68,7 @@ RadioFace *RadioFace::create(Host *h)
     F->omenLoad();
     F->voiceLoad();
     F->coastLoad();
+    if (!h->load("lieu", &F->home, sizeof(Spot)) || F->home.magic != MAGIC) F->home = {MAGIC, 0, 0, 0};
     uint8_t dark = 0;
     F->off = h->load("off", &dark, 1) && dark == 1; // eteint avant une coupure : le rester
     F->scr = lv_obj_create(nullptr);
@@ -999,6 +1000,12 @@ void RadioFace::bHome(void)
     lGust = text(air, 44, 10, 126, F18, C(SOFT), "");
     text(air, 176, 5, 30, ICO, lum(), "\uE17D");
     lDawn = text(air, 208, 10, 48, F18, C(SOFT), "");
+    // Sans position, ni vent, ni temperature, ni meteo : l'alerte prend leur place ; la toucher ouvre le reglage
+    lNoPlace = box(scr, 6, 2, 242, 36, BAD, 10);
+    lv_obj_add_flag(lNoPlace, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(lNoPlace, onClick, LV_EVENT_CLICKED, (void *)(intptr_t)(A_VIEW + Place));
+    text(lNoPlace, 0, 5, 242, F21, C(0x171412), "Position à régler", LV_TEXT_ALIGN_CENTER);
+    if (!noPlace) lv_obj_add_flag(lNoPlace, LV_OBJ_FLAG_HIDDEN);
     lv_obj_t *sun = box(scr, 258, 0, 86, 40, BODY, 0);
     lv_obj_add_flag(sun, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(sun, onClick, LV_EVENT_CLICKED, (void *)(intptr_t)(A_VIEW + Help));
@@ -1923,7 +1930,7 @@ void RadioFace::build(void)
 {
     lv_obj_clean(scr);
     msgOut = 0;
-    digits = meter = lSec = lDate = lZone = lHead = lName = lGust = lDawn = lBuf = banner = kb = lUtc = strip = lTemp = lHour = lMin = lLevel = mover = lStorm = wifiIcon = lKp = lFlare = ticks = lLeft = lEnd = lNow = chart = globe = lWarn = lGrey = issMap = issSky = omenSky = voList = nullptr;
+    digits = meter = lNoPlace = lSec = lDate = lZone = lHead = lName = lGust = lDawn = lBuf = banner = kb = lUtc = strip = lTemp = lHour = lMin = lLevel = mover = lStorm = wifiIcon = lKp = lFlare = ticks = lLeft = lEnd = lNow = chart = globe = lWarn = lGrey = issMap = issSky = omenSky = voList = nullptr;
     omenDrawn = 0;
     memset(info, 0, sizeof(info));
     memset(lIss, 0, sizeof(lIss));
@@ -2111,6 +2118,7 @@ void RadioFace::update(void)
     if (view == Home) {
         Node *me = find(own);
         setText(lName, me && me->ln[0] ? me->ln : "MeshLink");
+        if (noPlace == lv_obj_has_flag(lNoPlace, LV_OBJ_FLAG_HIDDEN)) noPlace ? lv_obj_remove_flag(lNoPlace, LV_OBJ_FLAG_HIDDEN) : lv_obj_add_flag(lNoPlace, LV_OBJ_FLAG_HIDDEN);
         int v;
         uint32_t tint = SOFT;
         if (gustNext(v)) {
@@ -2143,6 +2151,8 @@ void RadioFace::update(void)
         lv_color_t c = lum();
         if (omenDrawn) { strcpy(a, omenLine); c = C(BAD); }
         else if (n % 12 < 5 && warnLine(b, sizeof(b), tmBuilt)) { strcpy(a, b); c = C(BAD); } // vent ou orage attendu : en alternance avec la date
+        else if (n % 12 >= 6 && n % 12 < 11 && noPlace) { strcpy(a, tmBuilt ? "Position inconnue" : "Position inconnue : pas de météo"); c = C(BAD); }
+        else if (n % 12 >= 6 && n % 12 < 11 && placeTold) { locator(b); snprintf(a, sizeof(a), tmBuilt ? "%s remis" : "Position remise : %s", b); }
         setText(lDate, a);
         if (!lv_color_eq(lv_obj_get_style_text_color(lDate, LV_PART_MAIN), c)) lv_obj_set_style_text_color(lDate, c, 0);
         if (lTemp) { sprintf(a, "%d °C", (int)lroundf(wx.temp)); setText(lTemp, a); }
@@ -2207,6 +2217,47 @@ int RadioFace::source(double &la, double &lo)
     if (!g) return 0;
     la = g->lat * 1e-7; lo = g->lon * 1e-7;
     return g->lat || g->lon ? 2 : 1;
+}
+// Toutes les secondes : garder la position de l'appareil ; s'il l'a perdue, la lui rendre ; sinon prevenir l'operateur
+void RadioFace::placeLoop(uint32_t ms)
+{
+    if (placeTold && ms - placeTold > 120000) placeTold = 0;
+    Node *me = find(own);
+    if (me && (me->lat || me->lon)) {
+        lostAt = 0;
+        noPlace = false;
+        if (home.num == own && home.lat == me->lat && home.lon == me->lon) return;
+        home = {MAGIC, own, me->lat, me->lon};
+        host->save("lieu", &home, sizeof(home));
+        return;
+    }
+    const int fixed = own ? host->placeFixed() : -1;
+    if (fixed < 0) { lostAt = 0; noPlace = false; return; }
+    if (!lostAt) { lostAt = ms | 1; return; } // ms | 1 peut etre en avance d'une milliseconde : comparer la seconde suivante
+    if (ms - lostAt < 15000) return; // le temps de tout recevoir
+    int16_t a, o;
+    double la = 0, lo = 0;
+    const char *from = nullptr;
+    Node *g = gateway();
+    if (!fixed) {} // jamais reglee, ou retiree expres : ne rien transmettre sans l'operateur
+    else if (home.num == own && (home.lat || home.lon)) { la = home.lat * 1e-7; lo = home.lon * 1e-7; from = "celle gardee par MeshLink"; }
+    else { // moins precis : le centre du carre
+        if (!host->app() && coastAt(0, a, o)) { la = a / 180.; lo = o / 180.; from = "celle des marees"; }
+        else if (g && (g->lat || g->lon)) { la = g->lat * 1e-7; lo = g->lon * 1e-7; from = "celle de la station au meme indicatif"; }
+        if (from) { char l[8]; locatorOf(la, lo, l); locatorCenter(l, la, lo); }
+    }
+    if (!from) {
+        if (!noPlace) host->note("position absente : a regler par l'operateur");
+        noPlace = true;
+        return;
+    }
+    char s[90];
+    snprintf(s, sizeof(s), "position absente, remise : %s", from);
+    host->note(s);
+    transmit(la, lo);
+    noPlace = false;
+    lostAt = 0;
+    placeTold = ms | 1;
 }
 // Toutes les secondes : le locator suit le GPS ou la passerelle, sans osciller entre deux carres voisins
 void RadioFace::gpsLoop(uint32_t ms)
@@ -2555,6 +2606,7 @@ void RadioFace::loop(void)
         }
         if (now) { alLast = n0 / 60; ring(false); return; }
     }
+    placeLoop(ms);
     gpsLoop(ms);
     if (view == Place && cfg.gps) placeTexts();
     guardLoop(ms);

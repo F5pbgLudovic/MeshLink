@@ -1,4 +1,4 @@
-# MeshLink 1.07 : aide
+# MeshLink 1.08 : aide
 
 *[English](HELP.md) · [Présentation](README.md) · [Versions](CHANGELOG.md) · [Télécharger](https://github.com/F5pbgLudovic/MeshLink/releases/latest)*
 
@@ -409,6 +409,8 @@ Pour chercher tout de suite : Réglages > Appli > Mises à jour > « Chercher »
 | Sigle Wi-Fi barré | vérifiez le nom et le mot de passe ; l'écran ne connaît que le Wi-Fi 2,4 GHz |
 | Pas de météo, de DX ou d'indices | il faut le Wi-Fi sur l'écran, ou Internet sur l'ordinateur et le téléphone. Un serveur qui ne répond pas est redemandé tout seul |
 | « sans réponse » dans la page DMR et C4FM | le site ne répond pas ; MeshLink le redemande tout seul. S'il n'y a rien d'autre, c'est qu'aucune station du pays n'a encore émis |
+| « Position à régler » en rouge sur l'horloge | l'appareil n'a plus de position, et MeshLink n'en a pas à lui rendre. Sans elle, ni météo ni vent. Touchez l'alerte, choisissez votre locator, puis « Transmettre » |
+| « Position remise » sur l'horloge | l'appareil avait perdu sa position, par exemple après une coupure de courant : MeshLink la lui a rendue, rien à faire |
 | « Position inconnue » dans la page Marées | l'appareil n'a pas encore donné sa position : choisissez un port avec la touche « Lieu » |
 | « Position du téléphone inconnue » | activez la localisation du téléphone et autorisez-la pour MeshLink dans les réglages d'Android. Une position approchée suffit |
 | « dernière position connue » dans la page Marées | la position n'est plus permise, ou la localisation est coupée. Touchez le lieu, puis « Position du téléphone ». Répondez « Lorsque vous utilisez l'appli » pour ne plus avoir à le refaire |

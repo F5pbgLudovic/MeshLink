@@ -1,6 +1,8 @@
 // MeshLink - (c) 2026 F5PBG - GPL v3. Indices solaires, DX et meteo par Internet.
 #pragma once
 #include "RadioFace.h"
+void faceNetStill(int d); // + 1 : plus de nouvelle demande Internet, le temps d'ecrire dans la memoire de l'ecran ; - 1 : fini
+bool faceNetCalm(void);   // aucune demande en route : on peut ecrire
 void faceNetFetch(bool solar, uint8_t dxBands); // lance la lecture en tache de fond
 void faceNetFlare(void);
 void faceNetWeather(int server, double lat, double lon, uint32_t now);

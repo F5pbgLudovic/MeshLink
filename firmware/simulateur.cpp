@@ -32,7 +32,7 @@ struct Sim : RadioFace::Host {
     int bl = 0, bls = 0; uint32_t bpin = 123456; int blue() override { return bl; } uint32_t bluePin() override { return bpin; } void setBlue(bool on, uint32_t p) override { bl = on; bpin = p; bls++; }
     int level = 3; const char *net = "Maison"; int32_t la = 0, lo = 0;
     int wifi(char *s, size_t n) override { snprintf(s, n, "%s", net); return wst == 2 ? level : 0; }
-    void setPlace(int32_t a, int32_t o) override { la = a; lo = o; }
+    void setPlace(int32_t a, int32_t o) override { la = a; lo = o; sets++; }
     int asks = 0; void gpsSearch() override { asks++; }
     uint32_t asked = 0; int askn = 0; void askPosition(uint32_t n) override { asked = n; askn++; }
     int bands = -1, dxn = 0;
@@ -50,9 +50,10 @@ struct Sim : RadioFace::Host {
     std::string clock; int hsaves = 0; // vent a la place de l'heure
     std::string guard; // alerte enregistree
     std::string kept; bool web = false; // minuteur enregistre ; web : se comporter comme l'application du telephone ou du PC
-    bool load(const char *n, void *p, size_t k) override { const std::string &x = n[0] == 'g' ? guard : n[0] == 'p' ? pages : n[0] == 'i' ? iss : n[0] == 'm' ? coast : n[0] == 'h' ? clock : n[0] == 'v' ? voix : kept; if (!strchr("tgpimhv", n[0]) || x.size() != k) return false; memcpy(p, x.data(), k); return true; }
-    void save(const char *n, const void *p, size_t k) override { saves += n[0] == 'a'; if (n[0] == 'v') { voix.assign((const char *)p, k); vsaves++; } if (n[0] == 't') { kept.assign((const char *)p, k); writes++; } if (n[0] == 'g') { guard.assign((const char *)p, k); gsaves++; } if (n[0] == 'p') { pages.assign((const char *)p, k); psaves++; } if (n[0] == 'h') { clock.assign((const char *)p, k); hsaves++; } if (n[0] == 'i') iss.assign((const char *)p, k); if (n[0] == 'm') { coast.assign((const char *)p, k); msaves++; } }
+    bool load(const char *n, void *p, size_t k) override { const std::string &x = n[0] == 'g' ? guard : n[0] == 'p' ? pages : n[0] == 'i' ? iss : n[0] == 'm' ? coast : n[0] == 'h' ? clock : n[0] == 'v' ? voix : n[0] == 'l' ? lieu : kept; if (!strchr("tgpimhvl", n[0]) || x.size() != k) return false; memcpy(p, x.data(), k); return true; }
+    void save(const char *n, const void *p, size_t k) override { saves += n[0] == 'a'; if (n[0] == 'l') { lieu.assign((const char *)p, k); lsaves++; } if (n[0] == 'v') { voix.assign((const char *)p, k); vsaves++; } if (n[0] == 't') { kept.assign((const char *)p, k); writes++; } if (n[0] == 'g') { guard.assign((const char *)p, k); gsaves++; } if (n[0] == 'p') { pages.assign((const char *)p, k); psaves++; } if (n[0] == 'h') { clock.assign((const char *)p, k); hsaves++; } if (n[0] == 'i') iss.assign((const char *)p, k); if (n[0] == 'm') { coast.assign((const char *)p, k); msaves++; } }
     int gsaves = 0;
+    std::string lieu; int lsaves = 0, fx = -1, sets = 0; int placeFixed() override { return fx; } // position gardee ; fx : l'appareil doit en avoir une
     int writes = 0; bool app() override { return web; }
     int saves = 0; std::string log; // bips notes : duree, force
     void beep(uint32_t ms, uint16_t, uint8_t d) override { char s[40]; sprintf(s, "%.1f:%u/%u ", (tick - t0) / 1000., ms, d); log += s; }
@@ -899,6 +900,24 @@ int main(int argc, char **v) // dossier des images, puis partie : 1, tout sauf l
         { std::string w; while (w.size() < 400) w += "été "; ok("dictee : trop longue, coupee entre deux mots", !f->spoken(w.c_str()) && strlen(f->buf) >= 190 && strlen(f->buf) < sizeof(f->buf) && text().substr(text().size() - 6) == "été "); ok("dictee : plus de place", !f->spoken("encore") && strlen(f->buf) < sizeof(f->buf)); clear(); ok("dictee : un seul mot immense", !f->spoken(std::string(400, 'a').c_str()) && text() == ""); }
         { char old[4][sizeof(f->cfg.phrase[0])]; memcpy(old, f->cfg.phrase, sizeof(old)); for (auto &p : f->cfg.phrase) strcpy(p, "Une phrase longue"); go(R::Home); go(R::Write); lv_area_t a; lv_obj_get_coords(f->lMic, &a); ok("dictee : micro visible malgre de longues phrases", a.x2 <= 468 && a.x2 > 460); shot(d, "zn-micro-long"); memcpy(f->cfg.phrase, old, sizeof(old)); sim.mic = false; go(R::Home); go(R::Write); }
         clear(); for (int i = 0; i < 80; i++) f->typed("😀"); ok("ecrire : jamais de smiley coupe", strlen(f->buf) % 4 == 0 && strlen(f->buf) >= 196); f->useWord(0); f->typed("a"); f->typed("bonj"); f->useWord(0); ok("ecrire : jamais trop long", strlen(f->buf) < sizeof(f->buf)); { uint32_t s = 5; clear(); for (int i = 0; i < 4000; i++) { s = s * 1103515245 + 12345; const char *K[] = {"é", "'", " ", "\b", "o", "e", "❤️", "S", "u", "\t", ",", "œ", "b", "n"}; f->typed(K[(s >> 16) % 14]); if (f->pending >= 0) run(20); } ok("ecrire : frappe au hasard", is(R::Write) && strlen(f->buf) < sizeof(f->buf)); }
+    }
+    if (part & 1024) { // position perdue par l'appareil : remise, ou alerte
+        typedef RadioFace R;
+        auto wait = [&](int s) { for (int i = 0; i < s; i++) { lv_display_trigger_activity(nullptr); run(1000); } };
+        auto *me = f->find(f->own);
+        auto lose = [&] { me = f->find(f->own); me->lat = me->lon = 0; sim.la = sim.lo = sim.sets = 0; f->placeTold = 0; };
+        auto red = [&] { return !lv_obj_has_flag(f->lNoPlace, LV_OBJ_FLAG_HIDDEN); };
+        auto says = [&](const char *t) { for (int i = 0; i < 13; i++) { wait(1); if (strstr(lv_label_get_text(f->lDate), t)) return true; } return false; };
+        double a, b;
+        air(); f->setPosition(1, 488566000, 23522000); f->show(R::Home); wait(3); ok("position : gardee", f->home.num == 1 && f->home.lat == 488566000 && sim.lieu.size() == sizeof(f->home)); const int n = sim.lsaves; wait(20); ok("position : ecrite une seule fois", sim.lsaves == n); ok("position : pas d'alerte en temps normal", !red() && !f->noPlace);
+        lose(); wait(30); ok("position : rien avant d'avoir tout lu", sim.sets == 0 && !red());
+        sim.fx = 1; wait(10); ok("position : d'abord attendre", sim.sets == 0 && !red()); f->lostAt = 0; f->placeLoop(1000); f->placeLoop(1001); ok("position : attendre aussi quand le compteur est pair", sim.sets == 0); f->lostAt = 0; wait(10); wait(8); ok("position : remise telle quelle, une seule fois", sim.sets == 1 && sim.la == 488566000 && sim.lo == 23522000 && me->lat == 488566000 && !red()); ok("position : previsions redemandees", f->lastFc); ok("position : annoncee", says("Position remise : JN18eu")); shot(d, "zr-remise"); wait(125); ok("position : annonce finie", !says("remise") && sim.sets == 1);
+        lose(); f->home = {}; f->co.la = 8794; f->co.lo = 423; wait(18); locatorCenter("JN18eu", a, b); ok("position : d'apres les marees, centre du carre", sim.sets == 1 && abs(sim.la - (int)(a * 1e7)) < 3 && abs(sim.lo - (int)(b * 1e7)) < 3);
+        lose(); f->home = {}; f->co.la = f->co.lo = 0; f->setNode(9, "ABCG", "F0ABC-GW", sim.now()); f->setPosition(9, 488600000, 23800000); wait(18); ok("position : d'apres la passerelle", sim.sets == 1 && abs(sim.la - (int)(a * 1e7)) < 3); f->removeNode(9);
+        lose(); f->home.num = 77; f->co.la = f->co.lo = 0; wait(18); ok("position : jamais celle d'un autre appareil", sim.sets == 0 && f->noPlace && red()); shot(d, "zs-alerte"); ok("position : alerte expliquee", says("pas de météo")); shot(d, "zs-alerte-2"); ok("position : au journal une fois", sim.notes.find("a regler par l'operateur") == sim.notes.rfind("a regler par l'operateur"));
+        tap(120, 20); ok("position : l'alerte ouvre le reglage", f->current() == R::Place); shot(d, "zt-regler"); tap(240, 362); wait(1); ok("position : reglee a la main, alerte finie", sim.sets == 1 && !f->noPlace); f->show(R::Home); wait(2); ok("position : bandeau revenu", !red() && f->home.num == 1); tap(120, 20); ok("position : le bandeau ouvre de nouveau la meteo", f->current() == R::Forecasts);
+        sim.fx = 0; lose(); f->show(R::Home); wait(20); ok("position : retiree expres, pas remise mais signalee", sim.sets == 0 && red()); f->setPosition(1, 488566000, 23522000); wait(2); ok("position : revenue d'elle-meme", !red());
+        sim.fx = 1; sim.web = true; lose(); wait(18); ok("position : ordinateur et telephone, meme appareil", sim.sets == 1); lose(); f->home.num = 77; f->co.la = 8794; f->co.lo = 423; wait(18); ok("position : ordinateur et telephone, autre appareil", sim.sets == 0 && red()); sim.web = false;
     }
     printf("       journal : %d lignes\n%s", (int)sim.notes.size(), sim.notes.substr(sim.notes.size() > 300 ? sim.notes.size() - 300 : 0).c_str());
     printf("reveil : %d echec\n", bad);

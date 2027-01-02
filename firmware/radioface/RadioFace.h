@@ -9,7 +9,7 @@
 #include "lvgl.h"
 #include <stdint.h>
 
-#define FACE_VERSION "1.07" // interface de l'ecran ; aussi dans le nom des fichiers publies (src/Installer.cs)
+#define FACE_VERSION "1.08" // interface de l'ecran ; aussi dans le nom des fichiers publies (src/Installer.cs)
 
 class RadioFace
 {
@@ -27,6 +27,7 @@ class RadioFace
         virtual void wifiToggle(void) = 0;
         virtual int wifi(char *name, size_t n) = 0; // nom du reseau choisi ; niveau de 1 a 4, 0 si non connecte
         virtual void setPlace(int32_t lat, int32_t lon) = 0; // position fixe de l'ecran, transmise aux autres
+        virtual int placeFixed(void) { return -1; } // l'appareil doit-il avoir une position fixe ? -1 : ses reglages et ses stations ne sont pas encore lus
         virtual void fetch(bool solar, uint8_t dxBands) = 0; // bandes : 1 HF, 2 50 MHz, 4 144 MHz, 8 UHF ; demande de mise a jour par Internet
         virtual void fetchFlare(void) = 0;
         virtual void fetchWeather(int server, double lat, double lon, uint32_t now) = 0;
@@ -178,6 +179,10 @@ class RadioFace
     int32_t lastRssi; float lastSnr; float needle, target;
     uint8_t traffic[60]; int trafficPos;
     lv_obj_t *scr, *digits, *meter, *lSec, *lDate, *lZone, *lHead, *lName, *lGust, *lDawn, *info[8], *lBuf, *banner, *kb, *tab, *beacon[5], *lUtc, *strip, *lTemp, *lHour, *lMin, *lLevel, *shade, *mover, *dxRow[10][2], *lStorm, *wifiIcon, *lPlace[8], *lKp, *lFlare, *lDig[4], *ticks, *lLeft, *lEnd, *lNow, *preset[10], *tmKey[4], *chart, *globe, *lWarn, *lGrey;
+    // Derniere position de l'appareil relie, gardee ici : Meshtastic la range avec les stations, et les perd ensemble si le courant manque pendant l'ecriture
+    struct Spot { uint32_t magic, num; int32_t lat, lon; } home;
+    uint32_t lostAt, placeTold; bool noPlace; lv_obj_t *lNoPlace; // lostAt : absence constatee ; placeTold : position remise a l'instant ; noPlace : a regler par l'operateur
+    void placeLoop(uint32_t ms);
     int wifiLevel; char place[7]; // locator en cours de reglage
     Gps gps; uint32_t gpsTick, gpsAsk, gpsNew, gpsSent; char gpsSeen[7]; uint8_t gpsState; // carre releve depuis gpsNew
     Dx shown[5]; uint8_t shownN; // DX affiches

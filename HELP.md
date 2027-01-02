@@ -1,4 +1,4 @@
-# MeshLink 1.07: help
+# MeshLink 1.08: help
 
 *[Français](AIDE.md) · [Overview](README.md#english) · [Versions](CHANGELOG.md) · [Download](https://github.com/F5pbgLudovic/MeshLink/releases/latest)*
 
@@ -412,6 +412,8 @@ To look right away: « Réglages » > « Appli » > « Mises à jour » > « Che
 | Wi-Fi symbol crossed out | check the name and password; the screen only knows 2.4 GHz Wi-Fi |
 | No weather, DX or indices | the screen needs Wi-Fi, the PC and the phone need the Internet. A server that does not answer is asked again by itself |
 | « sans réponse » on the DMR and C4FM page (no answer) | the site is not answering; MeshLink asks again by itself. If nothing else is shown, no station of that country has transmitted yet |
+| « Position à régler » in red on the clock (position to be set) | the device no longer has a position, and MeshLink has none to give back. Without it there is no weather or wind. Touch the alert, choose your locator, then « Transmettre » |
+| « Position remise » on the clock (position restored) | the device had lost its position, for example after a power cut: MeshLink gave it back, nothing to do |
 | « Position inconnue » on the Tides page (position unknown) | the device has not given its position yet: choose a port with the « Lieu » (place) button |
 | « Position du téléphone inconnue » (phone position unknown) | turn on the phone's location and allow it for MeshLink in the Android settings. An approximate position is enough |
 | « dernière position connue » on the Tides page (last known position) | the position is no longer allowed, or location is turned off. Touch the place, then « Position du téléphone ». Answer « While using the app » so that you do not have to do it again |

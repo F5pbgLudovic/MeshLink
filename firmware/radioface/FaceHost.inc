@@ -4,6 +4,8 @@
 #include <Preferences.h>
 #include <driver/uart.h>
 #include <esp_timer.h>
+#include <map>
+#include <string>
 #include "NetClock.h"
 int getRTCQuality(void); // firmware Meshtastic, gps/RTC.cpp
 
@@ -86,6 +88,8 @@ struct FaceHost : RadioFace::Host {
         note(v->controller->sendConfig(std::move(p), v->ownNode) ? "position fixe envoyee a Meshtastic" : "position fixe : echec de l'envoi");
         v->updatePosition(v->ownNode, lat, lon, 0, 0, 0);
     }
+    bool loaded = false; // reglages et stations recus de Meshtastic
+    int placeFixed(void) override { return loaded ? v->db.config.position.fixed_position : -1; }
     void wifiToggle(void) override
     {
         lv_screen_load(objects.main_screen);
@@ -210,13 +214,24 @@ struct FaceHost : RadioFace::Host {
         k.end();
         return ok;
     }
+    // Ecrire pendant une demande Internet abimerait la donnee (FaceNet.cpp) : elle attend ici la fin de la demande en route, sans arreter l'interface
+    std::map<std::string, std::string> waiting;
     void save(const char *name, const void *p, size_t n) override
     {
+        if (waiting.empty()) faceNetStill(1);
+        waiting[name].assign((const char *)p, n);
+        flush();
+    }
+    void flush(void)
+    {
+        if (waiting.empty() || !faceNetCalm()) return;
         Preferences k;
         if (k.begin("meshlink", false)) {
-            k.putBytes(name, p, n);
+            for (auto &w : waiting) k.putBytes(w.first.c_str(), w.second.data(), w.second.size());
             k.end();
         }
+        waiting.clear();
+        faceNetStill(-1);
     }
 };
 static FaceHost mlHost;
@@ -240,6 +255,7 @@ void TFTView_320x240::faceLoop(void)
 {
     static uint32_t last = 0;
     mlFace->loop();
+    mlHost.flush();
     if (lv_tick_get() - last < 1000) return;
     last = lv_tick_get();
     static uint32_t count = 0;
@@ -249,6 +265,7 @@ void TFTView_320x240::faceLoop(void)
                  (unsigned)ESP.getMinFreeHeap(), (unsigned)ESP.getFreePsram(), (unsigned)ESP.getPsramSize(), (unsigned)mlHost.now(), getRTCQuality(), mlClock.n);
         mlHost.note(s);
     }
+    mlHost.loaded = configComplete;
     mlHost.wifiBack();
     faceNetPoll(mlFace, configComplete);
     mlHost.gpsPoll(mlFace);
